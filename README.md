@@ -251,7 +251,12 @@ claude/video-tile-lessons.md). The first video: Waxahatchee, "Fruits of My Labor
   (names only), where, when, how it was recorded, "Part of" (its `album`: a show, tour, series or event), its rights
   (`contentRights`: the credit line, the license by name, the copyright);
   the record's links as buttons, each asked of the host (`{ link }`; Raku shows it in its link message first: a tile
-  can't open pages itself); "Shared by @handle".
+  can't open pages itself); last, **Player** ("Videos, a player tile chosen by the app showing this video": true in any
+  host, so it travels with Videos); "Shared by @handle".
+- **Opened alone** (no host, or a host that sends no record): what Videos is, its banner standing still, and **Try one**:
+  the two videos (*Fruits of My Labor*, Waxahatchee at Red Rocks; *One More Short Song*, the Otis Taylor Band at Dazzle),
+  each with "Open in Raku ↗" (a plain new-window link to `https://raku.lexicographer.space/#t=…&a=0`, as Tracks'), its
+  address and its size line; "Or paste a video's address into Raku's address box" (`TRY_VIDEOS` in `video\tile\view.js`).
 - **Small frames** (a tile post's slot, a phone: under 560 px wide or 360 px high): tighter controls, the title
   smaller; the top right left clear for the host's own buttons. The title and controls fade while it plays.
 - **The look of the page:** black around the video; the states without one (waiting, opened alone, not a video, a
@@ -264,8 +269,10 @@ claude/video-tile-lessons.md). The first video: Waxahatchee, "Fruits of My Labor
   folder with `VIDEO_DIR`), answers its requests as Raku does, can refuse, lose or change a piece, sends other
   records, and logs what the tile asks; `?lat=300&bw=1250000` slows it to the owner's connection.
 - `test\video.test.mjs` (part of `npm test`); `test\browser\check_video.mjs` through the stand-in host, including
-  frame by frame at the owner's speed (run in the build chat); Raku's `test\browser\check_video_renderer.py` through
-  the real loader.
+  frame by frame at the owner's speed and the alone page on a computer and a phone; `test\browser\check_video_otis.mjs`
+  with the second video (`VIDEO_DIR=…\video-tracks\videos\otis-one-more-short-song`: 278 pieces at 29.97 fps, the
+  black end) (both run in the build chat); Raku's `test\browser\check_video_renderer.py` and
+  `check_known_player.py` through the real loader.
 
 **Publishing it** (`--video`: this tile only), in `C:\thunderbird-cafe\renderer-tiles`:
 

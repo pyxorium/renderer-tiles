@@ -5,7 +5,7 @@
 // checked (a changed one refused and marked, a missing one asked for again later); frame by frame at the owner's speed
 // (300 ms a file, 1.25 MB/s shared); a jump; Listen only (audio pieces only, the poster in the picture's place, the
 // time kept) and back; the five looks, remembered; the credits and a link asked of the host; to the end; not a video,
-// another format, opened alone; the post slot's small layout with the top right left clear; no errors.
+// another format, opened alone (the banner and two videos to try, on a computer and a phone); the post slot's small layout with the top right left clear; no errors.
 // Run in the build chat: node test/browser/check_video.mjs [folder for screenshots]   (needs Playwright, and the media:
 // VIDEO_DIR, default C:\thunderbird-cafe\video-tracks\videos\waxahatchee-fruits, made there with npm run media)
 import { createRequire } from 'node:module';
@@ -125,6 +125,8 @@ try {
   check('Credits open over the video', await until(() => !document.querySelector('.sheet').hidden));
   const sheet = (await f.evaluate(() => document.querySelector('.sheet').innerText)).replace(/\s+/g, ' ');
   check('...the credits, names only, worded for any event (By, Part of) and the credit line', ['By Waxahatchee', 'Written by Lucinda Williams', 'Opening for Jason Isbell and the 400 Unit', 'When May 3, 2022', 'Part of Saint Cloud tour', 'Credit Filmed by @pyxorium.com from the audience', 'Shared by @pyxorium.com'].every((s) => sheet.includes(s)), sheet);
+  const rows = await f.evaluate(() => [...document.querySelectorAll('.sheet dt')].map((d) => `${d.textContent}: ${d.nextElementSibling.textContent}`));
+  check('...the last row says who plays it (the Player row)', rows.at(-1) === 'Player: Videos, a player tile chosen by the app showing this video', rows.join(' | '));
   check('...the two links, as buttons with their sites', (await f.evaluate(() => [...document.querySelectorAll('.sheet .links button')].map((b) => b.innerText.replace(/\s+/g, ' ')))).join('|') === 'Waxahatchee ↗ waxahatchee.com|Red Rocks Amphitheatre ↗ redrocksonline.com');
   await page.locator('#f').screenshot({ path: path.join(SHOTS, 'video-credits.png') });
   await f.evaluate(() => document.querySelectorAll('.sheet .links button')[1].click());
@@ -199,9 +201,27 @@ try {
   ({ page, f, until } = await open(ctx, 's=webm'));
   check('another format: says it doesn\'t play it yet', await until(() => /stored as "webm", which this tile doesn't play yet/.test(document.getElementById('v').innerText)));
   await page.close();
-  ({ page, f, until } = await open(ctx, 's=none'));
-  check('opened alone: what Videos is', await until(() => document.getElementById('v').dataset.state === 'nohost' && /renderer tile/.test(document.getElementById('v').innerText), 6000));
-  await page.close();
+  // opened alone (U4): the banner standing still, the two videos to try, each with Open in Raku, its address and size
+  for (const w of ['wide', 'phone']) {
+    ({ page, f, until } = await open(ctx, 's=none', w));
+    check(`opened alone (${w}): what Videos is`, await until(() => document.getElementById('v').dataset.state === 'nohost' && /renderer tile/.test(document.getElementById('v').innerText), 6000));
+    const alone = await until(() => { const img = document.querySelector('.alone-pic'); return img && img.complete && img.naturalWidth ? {
+      pic: [img.getAttribute('src'), img.naturalWidth, img.naturalHeight, Math.round(img.getBoundingClientRect().width)],
+      tries: [...document.querySelectorAll('.tries li')].map((li) => ({ text: li.querySelector('div').textContent, href: li.querySelector('a').href, target: li.querySelector('a').target,
+        rel: li.querySelector('a').rel, addr: li.querySelector('.addr').textContent, about: li.querySelector('.about').textContent })),
+      text: document.getElementById('v').innerText,
+      wide: Math.max(...[...document.querySelectorAll('#v *')].map((e) => e.getBoundingClientRect().right)) - innerWidth, scrollW: document.documentElement.scrollWidth - innerWidth } : null; });
+    check(`...(${w}) the banner, from the tile's own files`, alone && alone.pic[0] === './banner.png' && alone.pic[1] > 0, JSON.stringify(alone?.pic));
+    check(`...(${w}) two videos to try`, alone && alone.tries.length === 2 && alone.tries[0].text === 'Fruits of My Labor, Waxahatchee, live at Red Rocks, 2022'
+      && alone.tries[1].text === 'One More Short Song, the Otis Taylor Band, live at Dazzle, Denver, 2017', JSON.stringify(alone?.tries.map((t) => t.text)));
+    check(`...(${w}) each: Open in Raku in a new window, no opener, its address and size line`, alone && alone.tries.every((t) => t.target === '_blank' && t.rel === 'noopener noreferrer'
+      && t.href === `https://raku.lexicographer.space/#t=${encodeURIComponent(t.addr)}&a=0`) && alone.tries.map((t) => t.about).join('|') === '1:20 · 34.4 MB to watch · 2.8 MB to listen|4:37 · 71.8 MB to watch · 9.9 MB to listen'
+      && alone.tries[0].addr === 'at://pyxorium.com/cafe.thunderbird.video.track/3n3dr2mezr2oa' && alone.tries[1].addr === 'at://pyxorium.com/cafe.thunderbird.video.track/3n3falxkk4kp4', JSON.stringify(alone?.tries));
+    check(`...(${w}) "Or paste a video's address", and the renderer tiles post`, alone && /Or paste a video's address into Raku's address box\./.test(alone.text) && /Renderer tiles on thunderbird\.cafe/.test(alone.text));
+    check(`...(${w}) nothing cut off at the side`, alone && alone.wide <= 1 && alone.scrollW <= 0, JSON.stringify({ wide: alone?.wide, scrollW: alone?.scrollW }));
+    await page.locator('#f').screenshot({ path: path.join(SHOTS, `video-alone-${w}.png`) });
+    await page.close();
+  }
 
   // ---- the post slot ----
   ({ page, f, until } = await open(ctx, '', 'slot'));

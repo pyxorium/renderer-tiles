@@ -17,6 +17,16 @@ body { font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
 .v h1 { margin: 0 0 8px; font-size: 28px; overflow-wrap: anywhere; }
 .v .small { margin-top: 14px; font-size: 14px; }
 .v a { color: var(--accent); }
+/* Opened alone: the banner standing still, then the two videos to try (as Tracks' page). */
+.v[data-state="nohost"] { padding-top: 22px; }
+.v .alone-pic { display: block; width: 100%; max-width: 420px; aspect-ratio: 16 / 9; height: auto; margin: 0 auto 18px; border-radius: 14px; background: #1b1b1f; object-fit: cover; }
+.v[data-state="nohost"] h2 { font-size: 16px; margin: 18px 0 6px; }
+.v .tries { margin: 0 0 14px; padding-left: 20px; }
+.v .tries li { margin: 0 0 12px; }
+.v .try-go { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 4px; font-size: 14px; }
+.v .try-go a { font-weight: 600; }
+.v .addr { display: inline-block; max-width: 100%; padding: 2px 7px; border-radius: 6px; background: var(--card); border: 1px solid var(--line); font-size: 12.5px; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.v .about { color: var(--soft); font-size: 13px; }
 
 /* The video. */
 .v[data-state="video"] { position: fixed; inset: 0; background: #000; color: #fff; overflow: hidden; }

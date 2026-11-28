@@ -168,6 +168,8 @@ export function readVideo(payload) {
   row('Credit', str(rights.creditLine, 256));
   row('License', licenseName(rights.license));
   row('Copyright', [str(rights.copyrightNotice, 256), Number.isInteger(rights.copyrightYear) ? String(rights.copyrightYear) : ''].filter(Boolean).join(' ') || str(rights.creator, 256) && `© ${str(rights.creator, 256)}`);
+  // Who plays it (claude/muxl-renderer-update-notes.md, U3): true in any host, so it travels with Videos.
+  row('Player', PLAYER_LINE);
   const links = [];
   if (Array.isArray(v.links)) for (const l of v.links.slice(0, 4)) {
     const href = l && safeLink(l.url), label = l && str(l.label, 64);
@@ -272,7 +274,17 @@ export function sizeLine(view) {
   return `${formatSize(view.bytes)} to watch · ${formatSize(view.audioBytes)} to listen · fetched a second at a time`;
 }
 
-// ---- opened alone: no host, or a host that sends no record ----
+// ---- opened alone: no host, or a host that sends no record (as Tracks' R3c-10) ----
+// Raku's link for an address: the address percent-encoded, opened as its own tab (Tracks' rakuLink; step 3, Nov 28: a
+// plain target="_blank" link gets through Raku's containment, the viewer, the gallery and appmosphe.re).
 export function rakuLink(uri) { return `https://raku.lexicographer.space/#t=${encodeURIComponent(uri)}&a=0`; }
-export const TRY_VIDEOS = Object.freeze([]);      // filled in once the concert's record is published
+// The two videos to try (claude/muxl-renderer-update-notes.md, U4), with their size lines as Videos' own reads in Raku.
+export const TRY_VIDEOS = Object.freeze([
+  Object.freeze({ title: 'Fruits of My Labor', line: 'Waxahatchee, live at Red Rocks, 2022',
+    uri: 'at://pyxorium.com/cafe.thunderbird.video.track/3n3dr2mezr2oa', about: '1:20 · 34.4 MB to watch · 2.8 MB to listen' }),
+  Object.freeze({ title: 'One More Short Song', line: 'the Otis Taylor Band, live at Dazzle, Denver, 2017',
+    uri: 'at://pyxorium.com/cafe.thunderbird.video.track/3n3falxkk4kp4', about: '4:37 · 71.8 MB to watch · 9.9 MB to listen' }),
+]);
 export const RENDERERS_POST = 'https://thunderbird.cafe/blog/renderer-tiles';
+// The Player row in Credits (U3, option A, owner Nov 28): who plays the video, worded true in any host.
+export const PLAYER_LINE = 'Videos, a player tile chosen by the app showing this video';

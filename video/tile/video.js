@@ -18,7 +18,7 @@
 // asked for again (the host may answer from its own store).
 import {
   readVideo, checkIndex, pieceAt, wanted, tracksFor, readPieceAnswer, readPicture, firstLook, sizeLine, formatTime,
-  LOOKS, AHEAD, PIECE_ERRORS, VIDEO, RENDERERS_POST,
+  LOOKS, AHEAD, PIECE_ERRORS, VIDEO, RENDERERS_POST, TRY_VIDEOS, rakuLink,
 } from './view.js';
 import { cidFromDigest, sha256 } from './cid.js';
 
@@ -187,11 +187,25 @@ function say(text, problem = false) {
 // ---- states without a video ----
 function show(state, ...nodes) { root.dataset.state = state; root.className = 'v'; root.replaceChildren(...nodes); els = null; }
 function drawWaiting() { show('waiting', el('p', { class: 'wait' }, 'Waiting for a video…')); }
+// Opened alone (as Tracks' R3c-10): what Videos is, its banner standing still, the two videos to try in Raku.
 function drawNoHost() {
+  const tries = el('ul', { class: 'tries' });
+  for (const t of TRY_VIDEOS) {
+    tries.append(el('li', {},
+      el('div', {}, el('i', {}, t.title), `, ${t.line}`),
+      el('div', { class: 'try-go' },
+        el('a', { href: rakuLink(t.uri), target: '_blank', rel: 'noopener noreferrer' }, 'Open in Raku ↗'),
+        el('code', { class: 'addr' }, t.uri),
+        el('span', { class: 'about' }, t.about))));
+  }
   show('nohost',
+    el('img', { class: 'alone-pic', src: './banner.png', alt: '' }),
     el('h1', {}, 'Videos'),
     el('p', {}, el('b', {}, "This is a renderer tile: it plays videos that live in people's own accounts."),
       " It holds no video itself. Open a video's address in Raku, and Raku hands it the video's record; Videos then asks Raku for each second as it's needed, checks every piece against its address, and plays it, or just its sound."),
+    el('h2', {}, 'Try one:'),
+    tries,
+    el('p', {}, "Or paste a video's address into Raku's address box."),
     el('p', { class: 'small' }, 'It plays ', el('code', {}, VIDEO), ' records stored as MUXL (DASL\'s video pieces). More about renderer tiles: ',
       el('a', { href: RENDERERS_POST, target: '_blank', rel: 'noopener noreferrer' }, 'Renderer tiles on thunderbird.cafe ↗'), '.'));
   document.title = 'Videos';

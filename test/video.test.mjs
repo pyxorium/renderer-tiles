@@ -10,8 +10,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   readVideo, readMuxl, checkIndex, pieceAt, wanted, tracksFor, readPieceAnswer, readPicture, firstLook, sizeLine, safeLink,
-  longDate, formatTime, formatSize, licenseName, VIDEO, LOOKS, AHEAD, PIECE_ERRORS, PIECE_MAX_BYTES,
+  longDate, formatTime, formatSize, licenseName, VIDEO, LOOKS, AHEAD, PIECE_ERRORS, PIECE_MAX_BYTES, TRY_VIDEOS, rakuLink, PLAYER_LINE,
 } from '../video/tile/view.js';
+import { TRY_SONGS, rakuLink as tracksRakuLink } from '../track/tile/view.js';
 import { runPublish, ACCOUNT, RESERVED_KEYS } from '../scripts/publish.mjs';
 import { VIDEO_TILES, ROOT } from '../scripts/tiles.mjs';
 import { createFakePds } from './fake-pds.mjs';
@@ -55,7 +56,7 @@ test('the concert: the card\'s lines as the song posts, the one-line name, the c
   assert.equal(v.by, '@pyxorium.com');
   assert.deepEqual(v.credits, [['By', 'Waxahatchee'], ['Written by', 'Lucinda Williams'], ['Opening for', 'Jason Isbell and the 400 Unit'],
     ['Where', 'Red Rocks Amphitheatre, Morrison, CO'], ['When', 'May 3, 2022'], ['Recorded on', 'A phone in the audience'], ['Part of', 'Saint Cloud tour'],
-    ['Credit', 'Filmed by @pyxorium.com from the audience']]);
+    ['Credit', 'Filmed by @pyxorium.com from the audience'], ['Player', 'Videos, a player tile chosen by the app showing this video']]);
   assert.deepEqual(v.links, [{ label: 'Waxahatchee', href: 'https://www.waxahatchee.com/', host: 'waxahatchee.com' },
     { label: 'Red Rocks Amphitheatre', href: 'https://www.redrocksonline.com/', host: 'redrocksonline.com' }]);
   assert.deepEqual([v.width, v.height, v.duration], [1280, 720, 80]);
@@ -159,6 +160,22 @@ test('answers: a piece\'s bytes or a known error word, only for the record shown
   assert.deepEqual(readPicture({ gotPicture: cid('poster'), from, type: 'image/jpeg', bytes }, asked), { ok: true, type: 'image/jpeg', bytes });
   assert.deepEqual(readPicture({ gotPicture: cid('poster'), from, error: 'too-big' }, asked), { ok: false });
   assert.equal(readPicture({ gotPicture: cid('card'), from, type: 'image/jpeg', bytes }, asked), null);
+});
+
+test('Credits ends with who plays it (U3), for any video; opened alone, two videos to try in Raku (U4)', () => {
+  for (const v of [readVideo(concert()), readVideo(concert({ credits: [], contentRights: undefined, recording: undefined, artist: '' }))]) {
+    assert.deepEqual(v.credits.at(-1), ['Player', 'Videos, a player tile chosen by the app showing this video']);
+  }
+  assert.equal(PLAYER_LINE, 'Videos, a player tile chosen by the app showing this video');
+  assert.deepEqual(TRY_VIDEOS.map((t) => [t.title, t.uri, t.about]), [
+    ['Fruits of My Labor', 'at://pyxorium.com/cafe.thunderbird.video.track/3n3dr2mezr2oa', '1:20 · 34.4 MB to watch · 2.8 MB to listen'],
+    ['One More Short Song', 'at://pyxorium.com/cafe.thunderbird.video.track/3n3falxkk4kp4', '4:37 · 71.8 MB to watch · 9.9 MB to listen']]);
+  for (const t of TRY_VIDEOS) {
+    assert.equal(rakuLink(t.uri), tracksRakuLink(t.uri), "Tracks' link, as it is (step 3)");
+    assert.equal(rakuLink(t.uri), `https://raku.lexicographer.space/#t=${encodeURIComponent(t.uri)}&a=0`);
+    assert.ok(t.uri.startsWith(`at://pyxorium.com/${VIDEO}/`));
+  }
+  assert.ok(TRY_SONGS.length, 'the pattern copied');
 });
 
 test('the looks: the squirrel tile\'s five, Original first; remembered', () => {
