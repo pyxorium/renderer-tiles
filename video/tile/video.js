@@ -18,7 +18,7 @@
 // asked for again (the host may answer from its own store).
 import {
   readVideo, checkIndex, pieceAt, wanted, tracksFor, readPieceAnswer, readPicture, firstLook, sizeLine, formatTime,
-  LOOKS, AHEAD, PIECE_ERRORS, VIDEO, RENDERERS_POST, TRY_VIDEOS, rakuLink,
+  LOOKS, AHEAD, PIECE_ERRORS, VIDEO, RENDERERS_POST, TRY_VIDEOS, rakuLink, MUXL_SPEC, SQUIRREL,
 } from './view.js';
 import { cidFromDigest, sha256 } from './cid.js';
 
@@ -198,22 +198,27 @@ function drawNoHost() {
         el('code', { class: 'addr' }, t.uri),
         el('span', { class: 'about' }, t.about))));
   }
+  const out = (href, text) => el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
+  // the words: the owner's, Nov 29 (claude/clips-rename-plan.md, T3 and T4)
   show('nohost',
     el('img', { class: 'alone-pic', src: './banner.png', alt: '' }),
-    el('h1', {}, 'Videos'),
-    el('p', {}, el('b', {}, "This is a renderer tile: it plays videos that live in people's own accounts."),
-      " It holds no video itself. Open a video's address in Raku, and Raku hands it the video's record; Videos then asks Raku for each second as it's needed, checks every piece against its address, and plays it, or just its sound."),
+    el('h1', {}, 'Clips'),
+    el('p', {}, el('b', {}, "This is a renderer tile: it runs in a host and plays videos that live in people's atproto accounts."),
+      " Clips holds no video itself. Open a video's address in Raku, and Raku hands Clips the video's record. The video is stored in one-second increments."),
+    el('p', {}, "For each second of the video, Clips asks Raku for two pieces as they're needed: imagery (about 30 frames, starting on a keyframe picture) and the corresponding sound. Clips then checks every imagery and sound piece against its own address (its CID), and plays them. \"Listen only\" fetches just the video's sound."),
     el('h2', {}, 'Try one:'),
     tries,
     el('p', {}, "Or paste a video's address into Raku's address box."),
-    el('p', { class: 'small' }, 'It plays ', el('code', {}, VIDEO), ' records stored as MUXL (DASL\'s video pieces). More about renderer tiles: ',
-      el('a', { href: RENDERERS_POST, target: '_blank', rel: 'noopener noreferrer' }, 'Renderer tiles on thunderbird.cafe ↗'), '.'));
-  document.title = 'Videos';
+    el('p', { class: 'small' }, 'Clips plays ', el('code', {}, VIDEO), ' records whose video is stored as ', out(MUXL_SPEC, 'MUXL ↗'),
+      ", DASL's format for video. Some videos are web tiles that bring their own player, like ", out(rakuLink(SQUIRREL), 'the MUXL squirrel ↗'),
+      '. Raku runs those as they are, without Clips.'),
+    el('p', { class: 'small' }, 'More about renderer tiles: ', out(RENDERERS_POST, 'Renderer tiles on thunderbird.cafe ↗'), '.'));
+  document.title = 'Clips';
 }
 function drawNotVideo(v) {
   show('notvideo', el('h1', {}, "This isn't a video."),
     el('p', {}, v.collection ? `This tile plays videos (${VIDEO} records). It was given a record of another kind (${v.collection}).` : `This tile plays videos (${VIDEO} records). What it was given isn't one.`));
-  document.title = 'Videos';
+  document.title = 'Clips';
 }
 function drawUnknownFormat() {
   show('notvideo', el('h1', {}, view.title),

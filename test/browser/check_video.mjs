@@ -1,4 +1,4 @@
-// A browser check of the video renderer, "Videos" (video\tile\, claude/muxl-concert-plan.md), through its stand-in
+// A browser check of the video renderer, "Clips" (called Videos until Nov 29; video\tile\, claude/muxl-concert-plan.md), through its stand-in
 // host (video\dev\serve.mjs: the tile in a frame, answering "ready" with the concert's record and every { piece } and
 // { picture } request from the real MUXL media, as Raku does): the card's lines and the seconds, nothing but index.json,
 // the inits and the poster before play; on play the second watched and the next two asked for together; every piece
@@ -126,7 +126,7 @@ try {
   const sheet = (await f.evaluate(() => document.querySelector('.sheet').innerText)).replace(/\s+/g, ' ');
   check('...the credits, names only, worded for any event (By, Part of) and the credit line', ['By Waxahatchee', 'Written by Lucinda Williams', 'Opening for Jason Isbell and the 400 Unit', 'When May 3, 2022', 'Part of Saint Cloud tour', 'Credit Filmed by @pyxorium.com from the audience', 'Shared by @pyxorium.com'].every((s) => sheet.includes(s)), sheet);
   const rows = await f.evaluate(() => [...document.querySelectorAll('.sheet dt')].map((d) => `${d.textContent}: ${d.nextElementSibling.textContent}`));
-  check('...the last row says who plays it (the Player row)', rows.at(-1) === 'Player: Videos, a player tile chosen by the app showing this video', rows.join(' | '));
+  check('...the last row says who plays it (the Player row)', rows.at(-1) === 'Player: Clips, a player tile chosen by the app showing this video', rows.join(' | '));
   check('...the two links, as buttons with their sites', (await f.evaluate(() => [...document.querySelectorAll('.sheet .links button')].map((b) => b.innerText.replace(/\s+/g, ' ')))).join('|') === 'Waxahatchee ↗ waxahatchee.com|Red Rocks Amphitheatre ↗ redrocksonline.com');
   await page.locator('#f').screenshot({ path: path.join(SHOTS, 'video-credits.png') });
   await f.evaluate(() => document.querySelectorAll('.sheet .links button')[1].click());
@@ -204,12 +204,13 @@ try {
   // opened alone (U4): the banner standing still, the two videos to try, each with Open in Raku, its address and size
   for (const w of ['wide', 'phone']) {
     ({ page, f, until } = await open(ctx, 's=none', w));
-    check(`opened alone (${w}): what Videos is`, await until(() => document.getElementById('v').dataset.state === 'nohost' && /renderer tile/.test(document.getElementById('v').innerText), 6000));
+    check(`opened alone (${w}): what Clips is`, await until(() => document.getElementById('v').dataset.state === 'nohost' && /renderer tile/.test(document.getElementById('v').innerText), 6000));
     const alone = await until(() => { const img = document.querySelector('.alone-pic'); return img && img.complete && img.naturalWidth ? {
       pic: [img.getAttribute('src'), img.naturalWidth, img.naturalHeight, Math.round(img.getBoundingClientRect().width)],
       tries: [...document.querySelectorAll('.tries li')].map((li) => ({ text: li.querySelector('div').textContent, href: li.querySelector('a').href, target: li.querySelector('a').target,
         rel: li.querySelector('a').rel, addr: li.querySelector('.addr').textContent, about: li.querySelector('.about').textContent })),
-      text: document.getElementById('v').innerText,
+      text: document.getElementById('v').innerText, h1: document.querySelector('h1').textContent, title: document.title,
+      small: [...document.querySelectorAll('.small')].map((p) => ({ text: p.textContent, links: [...p.querySelectorAll('a')].map((a) => [a.textContent, a.href, a.target, a.rel]) })),
       wide: Math.max(...[...document.querySelectorAll('#v *')].map((e) => e.getBoundingClientRect().right)) - innerWidth, scrollW: document.documentElement.scrollWidth - innerWidth } : null; });
     check(`...(${w}) the banner, from the tile's own files`, alone && alone.pic[0] === './banner.png' && alone.pic[1] > 0, JSON.stringify(alone?.pic));
     check(`...(${w}) two videos to try`, alone && alone.tries.length === 2 && alone.tries[0].text === 'Fruits of My Labor, Waxahatchee, live at Red Rocks, 2022'
@@ -218,6 +219,15 @@ try {
       && t.href === `https://raku.lexicographer.space/#t=${encodeURIComponent(t.addr)}&a=0`) && alone.tries.map((t) => t.about).join('|') === '1:20 · 34.4 MB to watch · 2.8 MB to listen|4:37 · 71.8 MB to watch · 9.9 MB to listen'
       && alone.tries[0].addr === 'at://pyxorium.com/cafe.thunderbird.video.track/3n3dr2mezr2oa' && alone.tries[1].addr === 'at://pyxorium.com/cafe.thunderbird.video.track/3n3falxkk4kp4', JSON.stringify(alone?.tries));
     check(`...(${w}) "Or paste a video's address", and the renderer tiles post`, alone && /Or paste a video's address into Raku's address box\./.test(alone.text) && /Renderer tiles on thunderbird\.cafe/.test(alone.text));
+    // the name and the owner's words (claude/clips-rename-plan.md, T1, T3, T4)
+    check(`...(${w}) its name: Clips (heading and page title)`, alone && alone.h1 === 'Clips' && alone.title === 'Clips' && !/Videos/.test(alone.text), JSON.stringify([alone?.h1, alone?.title]));
+    check(`...(${w}) what it is and what it checks, in two paragraphs`, alone && alone.text.includes("This is a renderer tile: it runs in a host and plays videos that live in people's atproto accounts. Clips holds no video itself.")
+      && alone.text.includes("Clips then checks every imagery and sound piece against its own address (its CID), and plays them. \"Listen only\" fetches just the video's sound."));
+    const SQ = 'https://raku.lexicographer.space/#t=at%3A%2F%2Fthunderbird.cafe%2Fing.dasl.masl%2F3n3aakxwtwswp&a=0';
+    check(`...(${w}) the small print: MUXL linked to its spec, the squirrel opened in Raku (without Clips)`, alone && alone.small.length === 2
+      && JSON.stringify(alone.small[0].links) === JSON.stringify([['MUXL ↗', 'https://dasl.ing/muxl.html', '_blank', 'noopener noreferrer'], ['the MUXL squirrel ↗', SQ, '_blank', 'noopener noreferrer']])
+      && /Raku runs those as they are, without Clips\./.test(alone.small[0].text), JSON.stringify(alone?.small));
+    check(`...(${w}) the renderer tiles post in its own paragraph`, alone && alone.small[1].links.length === 1 && alone.small[1].links[0][0] === 'Renderer tiles on thunderbird.cafe ↗', JSON.stringify(alone?.small[1]));
     check(`...(${w}) nothing cut off at the side`, alone && alone.wide <= 1 && alone.scrollW <= 0, JSON.stringify({ wide: alone?.wide, scrollW: alone?.scrollW }));
     await page.locator('#f').screenshot({ path: path.join(SHOTS, `video-alone-${w}.png`) });
     await page.close();

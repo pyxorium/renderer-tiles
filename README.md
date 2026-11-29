@@ -2,7 +2,7 @@
 
 Web tiles that Raku uses to show a record that isn't a tile: **Places** (a place, `cafe.thunderbird.way.place`),
 **Signposts** (a signpost, `cafe.thunderbird.way.signpost`), **Tracks** (a song, `cafe.thunderbird.audio.track` or
-`fm.plyr.track`) and **Videos** (a video, `cafe.thunderbird.video.track`, since Nov 27). Raku pins each one by its record (`RENDERERS` in `C:\thunderbird-cafe\raku\src\config.js`) and
+`fm.plyr.track`) and **Clips** (a video, `cafe.thunderbird.video.track`, since Nov 27; called Videos until Nov 29). Raku pins each one by its record (`RENDERERS` in `C:\thunderbird-cafe\raku\src\config.js`) and
 opens it in a tab for an address of that kind, handing it the record over the tiles spec's data protocol (tp-data). All
 four are published from thunderbird.cafe. Background: claude/raku-renderer-tiles-plan.md in the Foundry project, and
 the blog post *Renderer tiles* (https://thunderbird.cafe/blog/renderer-tiles).
@@ -22,7 +22,7 @@ signpost records, the two ways lexicons (`lexicons\`) and the way pages.
   `track.test.mjs`, `video.test.mjs`), and publishing in general (`publish.test.mjs`), against a stand-in server (`fake-pds.mjs`).
   `test\browser\check_place.mjs`, `check_signpost.mjs`, `check_track.mjs` and `check_video.mjs` try every state
   through each stand-in host (they need Playwright; run in the build chat). Raku's `test\browser\check_renderer.py`
-  runs the first three through the real tile loader, and `check_video_renderer.py` Videos.
+  runs the first three through the real tile loader, and `check_video_renderer.py` Clips.
 - `published.json`: what was published (each renderer's address and record CID: the values in Raku's pins).
 
 No packages: Node 22 is enough for `npm test`, the dev servers and publishing.
@@ -220,7 +220,11 @@ node scripts/publish.mjs --track
 From thunderbird.cafe. At the end it prints the pin for Raku's `RENDERERS`, for both song kinds
 (`'cafe.thunderbird.audio.track', 'fm.plyr.track'`).
 
-## Videos (`video\`): the video renderer
+## Clips (`video\`): the video renderer
+
+Called **Videos** until Nov 29 2026, when its name became **Clips** (claude/clips-rename-plan.md): the name people see
+only (the tile's name, its page and banner, the Player row). The folder, `--video`, `dev-video`, the look's storage key
+and the record type keep their names. "Clips" is only ever the player's name; what it plays is still a video.
 
 A tile that plays one video record (`cafe.thunderbird.video.track`, from pyxorium/video-tracks: the record's fields,
 its MUXL media and the scripts that make and publish it live there). Raku opens it when someone opens a video's own
@@ -246,24 +250,30 @@ claude/video-tile-lessons.md). The first video: Waxahatchee, "Fruits of My Labor
 - **Listen only (🎧):** only the sound pieces (about a tenth of the bytes), four seconds ahead (five once playing), the poster in the
   picture's place; the time carries over both ways.
 - **Looks:** the gear's menu, the squirrel tile's five CSS looks (Original, Black & white, Sepia, Polaroid, Noir),
-  remembered in the tile's own storage. WebGL looks are a later update.
+  kept in the tile's own storage when the browser lets it. Inside Raku that storage doesn't last (each load gets a
+  fresh origin from the loading server), so the look is back to Original after a reload. WebGL looks are a later update.
 - **Credits:** over the video, worded for any event (a concert, a talk): "By" (the record's `artist`), the record's credits
   (names only), where, when, how it was recorded, "Part of" (its `album`: a show, tour, series or event), its rights
   (`contentRights`: the credit line, the license by name, the copyright);
   the record's links as buttons, each asked of the host (`{ link }`; Raku shows it in its link message first: a tile
-  can't open pages itself); last, **Player** ("Videos, a player tile chosen by the app showing this video": true in any
-  host, so it travels with Videos); "Shared by @handle".
-- **Opened alone** (no host, or a host that sends no record): what Videos is, its banner standing still, and **Try one**:
+  can't open pages itself); last, **Player** ("Clips, a player tile chosen by the app showing this video": true in any
+  host, so it travels with Clips); "Shared by @handle".
+- **Opened alone** (no host, or a host that sends no record): what Clips is (the owner's words, Nov 29: two paragraphs
+  on what it does and the two pieces per second, each checked against its own CID), its banner standing still, and **Try one**:
   the two videos (*Fruits of My Labor*, Waxahatchee at Red Rocks; *One More Short Song*, the Otis Taylor Band at Dazzle),
   each with "Open in Raku ↗" (a plain new-window link to `https://raku.lexicographer.space/#t=…&a=0`, as Tracks'), its
-  address and its size line; "Or paste a video's address into Raku's address box" (`TRY_VIDEOS` in `video\tile\view.js`).
+  address and its size line; "Or paste a video's address into Raku's address box" (`TRY_VIDEOS` in `video\tile\view.js`);
+  then the small print: MUXL linked to its spec (`MUXL_SPEC`), the squirrel as a video tile that brings its own player,
+  opened in Raku (`SQUIRREL`), which Raku runs without Clips; and, in its own paragraph, the renderer tiles post.
 - **Small frames** (a tile post's slot, a phone: under 560 px wide or 360 px high): tighter controls, the title
   smaller; the top right left clear for the host's own buttons. The title and controls fade while it plays.
 - **The look of the page:** black around the video; the states without one (waiting, opened alone, not a video, a
   format it doesn't play yet) in the travel pages' cream, `video\tile\video.css`'s `:root` line the same as
   `place\tile\place.css`'s (`test\video.test.mjs` checks).
 - **The card pictures:** a play button and the seconds bar (no footage: it plays anyone's video), drawn by
-  `python video\dev\card_art.py` (Pillow) into `video\tile\`.
+  `python video\dev\card_art.py` (Pillow) into `video\tile\`. The banner's play button is centred between the subtitle
+  and the seconds bar's knob, measured with the font it's drawn with; the script stops if the bottom line runs past
+  the margin.
 - `npm run dev-video`: http://127.0.0.1:5250/ holds the tile in a stand-in host that plays the concert's real media
   from `C:\thunderbird-cafe\video-tracks\videos\waxahatchee-fruits` (made there with `npm run media`; another
   folder with `VIDEO_DIR`), answers its requests as Raku does, can refuse, lose or change a piece, sends other

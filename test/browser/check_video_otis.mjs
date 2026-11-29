@@ -1,4 +1,4 @@
-// A browser check of Videos with the second video, One More Short Song (the Otis Taylor Band at Dazzle; claude/muxl-
+// A browser check of Clips (called Videos until Nov 29) with the second video, One More Short Song (the Otis Taylor Band at Dazzle; claude/muxl-
 // concert-live-notes.md, "The second video"), through the stand-in host: 278 pieces per track at 29.97 fps (keyframes
 // forced on whole seconds, so a piece is 29 or 30 frames), 4:37, the black last 15 s; Credits with the Player row.
 // Usage (in C:\thunderbird-cafe\renderer-tiles; needs Playwright with Chromium):
@@ -78,7 +78,7 @@ try {
   check('credits: the cello solo before the violin solo', /Cello solo Beth Rosbach.*Violin solo Anne Harris/.test(sheet), sheet);
   check('credits: By, Part of, Where, When, the recorder, the credit line', /Otis Taylor Band/.test(sheet) && /Part of Dazzle, the early show/.test(sheet) && /Dazzle, Denver, CO/.test(sheet) && /June 1, 2017/.test(sheet) && /Olympus LS-20M/.test(sheet) && /Filmed by @pyxorium\.com from the audience/.test(sheet), sheet);
   const rows = await f.evaluate(() => [...document.querySelectorAll('.sheet dt')].map((d) => `${d.textContent}: ${d.nextElementSibling.textContent}`));
-  check('...the last row says who plays it (the Player row)', rows.at(-1) === 'Player: Videos, a player tile chosen by the app showing this video', rows.at(-1));
+  check('...the last row says who plays it (the Player row)', rows.at(-1) === 'Player: Clips, a player tile chosen by the app showing this video', rows.at(-1));
   const links = await f.evaluate(() => [...document.querySelectorAll('.sheet .links button')].map((b) => b.innerText.replace(/\s+/g, ' ')));
   check('...the two links as buttons', links.join('|') === 'Otis Taylor ↗ otistaylor.com|Dazzle ↗ dazzledenver.com', links.join('|'));
   await page.screenshot({ path: path.join(SHOTS, 'otis-credits.png') });

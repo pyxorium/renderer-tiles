@@ -1,4 +1,4 @@
-// The video renderer, "Videos" (video\tile\, claude/muxl-concert-plan.md): what it shows for what its host sends
+// The video renderer, "Clips" (called Videos until Nov 29; video\tile\, claude/muxl-concert-plan.md): what it shows for what its host sends
 // (view.js: the card's lines, the credits and links, the MUXL section read and checked, index.json checked against
 // the record), the player's plain rules (which second a time is in, what to have in hand, which tracks Listen only
 // plays), the answers to its piece and picture requests, its colours kept in step with the other renderers, its page
@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   readVideo, readMuxl, checkIndex, pieceAt, wanted, tracksFor, readPieceAnswer, readPicture, firstLook, sizeLine, safeLink,
-  longDate, formatTime, formatSize, licenseName, VIDEO, LOOKS, AHEAD, PIECE_ERRORS, PIECE_MAX_BYTES, TRY_VIDEOS, rakuLink, PLAYER_LINE,
+  longDate, formatTime, formatSize, licenseName, VIDEO, LOOKS, AHEAD, PIECE_ERRORS, PIECE_MAX_BYTES, TRY_VIDEOS, rakuLink, PLAYER_LINE, MUXL_SPEC, SQUIRREL,
 } from '../video/tile/view.js';
 import { TRY_SONGS, rakuLink as tracksRakuLink } from '../track/tile/view.js';
 import { runPublish, ACCOUNT, RESERVED_KEYS } from '../scripts/publish.mjs';
@@ -56,7 +56,7 @@ test('the concert: the card\'s lines as the song posts, the one-line name, the c
   assert.equal(v.by, '@pyxorium.com');
   assert.deepEqual(v.credits, [['By', 'Waxahatchee'], ['Written by', 'Lucinda Williams'], ['Opening for', 'Jason Isbell and the 400 Unit'],
     ['Where', 'Red Rocks Amphitheatre, Morrison, CO'], ['When', 'May 3, 2022'], ['Recorded on', 'A phone in the audience'], ['Part of', 'Saint Cloud tour'],
-    ['Credit', 'Filmed by @pyxorium.com from the audience'], ['Player', 'Videos, a player tile chosen by the app showing this video']]);
+    ['Credit', 'Filmed by @pyxorium.com from the audience'], ['Player', 'Clips, a player tile chosen by the app showing this video']]);
   assert.deepEqual(v.links, [{ label: 'Waxahatchee', href: 'https://www.waxahatchee.com/', host: 'waxahatchee.com' },
     { label: 'Red Rocks Amphitheatre', href: 'https://www.redrocksonline.com/', host: 'redrocksonline.com' }]);
   assert.deepEqual([v.width, v.height, v.duration], [1280, 720, 80]);
@@ -162,11 +162,17 @@ test('answers: a piece\'s bytes or a known error word, only for the record shown
   assert.equal(readPicture({ gotPicture: cid('card'), from, type: 'image/jpeg', bytes }, asked), null);
 });
 
+test('the alone page\'s small print: MUXL\'s spec, and the squirrel opened in Raku (claude/clips-rename-plan.md, T4)', () => {
+  assert.equal(MUXL_SPEC, 'https://dasl.ing/muxl.html');
+  assert.equal(SQUIRREL, 'at://thunderbird.cafe/ing.dasl.masl/3n3aakxwtwswp');
+  assert.equal(rakuLink(SQUIRREL), 'https://raku.lexicographer.space/#t=at%3A%2F%2Fthunderbird.cafe%2Fing.dasl.masl%2F3n3aakxwtwswp&a=0');
+});
+
 test('Credits ends with who plays it (U3), for any video; opened alone, two videos to try in Raku (U4)', () => {
   for (const v of [readVideo(concert()), readVideo(concert({ credits: [], contentRights: undefined, recording: undefined, artist: '' }))]) {
-    assert.deepEqual(v.credits.at(-1), ['Player', 'Videos, a player tile chosen by the app showing this video']);
+    assert.deepEqual(v.credits.at(-1), ['Player', 'Clips, a player tile chosen by the app showing this video']);
   }
-  assert.equal(PLAYER_LINE, 'Videos, a player tile chosen by the app showing this video');
+  assert.equal(PLAYER_LINE, 'Clips, a player tile chosen by the app showing this video');
   assert.deepEqual(TRY_VIDEOS.map((t) => [t.title, t.uri, t.about]), [
     ['Fruits of My Labor', 'at://pyxorium.com/cafe.thunderbird.video.track/3n3dr2mezr2oa', '1:20 · 34.4 MB to watch · 2.8 MB to listen'],
     ['One More Short Song', 'at://pyxorium.com/cafe.thunderbird.video.track/3n3falxkk4kp4', '4:37 · 71.8 MB to watch · 9.9 MB to listen']]);
@@ -225,7 +231,8 @@ test('--video: one tile from thunderbird.cafe, with its card pictures; it prints
   assert.equal(r.changed, true);
   const t = published['video-renderer'];
   const value = pds.records.get(`ing.dasl.masl/${t.uri.split('/').pop()}`).value;
-  assert.equal(value.tile.name, 'Videos');
+  assert.equal(value.tile.name, 'Clips');
+  assert.equal(value.tile.generator, 'Clips', 'its name and generator: Clips (claude/clips-rename-plan.md)');
   assert.deepEqual(value.tile.sizing, { width: 960, height: 540 });
   assert.deepEqual(Object.keys(value.tile.resources).sort(), ['/', '/banner.png', '/cid.js', '/icon.png', '/video.css', '/video.js', '/view.js']);
   assert.equal(published['track-renderer'].uri, `at://${ACCOUNT}/ing.dasl.masl/3n2sma5syva2d`, 'Tracks\' entry untouched');

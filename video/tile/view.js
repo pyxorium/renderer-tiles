@@ -287,4 +287,8 @@ export const TRY_VIDEOS = Object.freeze([
 ]);
 export const RENDERERS_POST = 'https://thunderbird.cafe/blog/renderer-tiles';
 // The Player row in Credits (U3, option A, owner Nov 28): who plays the video, worded true in any host.
-export const PLAYER_LINE = 'Videos, a player tile chosen by the app showing this video';
+export const PLAYER_LINE = 'Clips, a player tile chosen by the app showing this video';
+// The alone page's small print (claude/clips-rename-plan.md, T4): MUXL's spec, and the squirrel, a video tile that brings its
+// own player (Raku runs it as it is, without Clips), opened in Raku as Try one's are.
+export const MUXL_SPEC = 'https://dasl.ing/muxl.html';
+export const SQUIRREL = 'at://thunderbird.cafe/ing.dasl.masl/3n3aakxwtwswp';

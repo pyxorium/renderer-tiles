@@ -1,4 +1,4 @@
-"""The card pictures for "Videos" (the video renderer): banner.png (1280 x 720) and icon.png (256 x 256), written into
+"""The card pictures for "Clips" (the video renderer): banner.png (1280 x 720) and icon.png (256 x 256), written into
 video\\tile\\. Drawn with Pillow, no footage (the renderer plays anyone's video): a dark screen with a play button and
 the progress bar made of seconds, some lit green (checked), one amber (arriving), as the tile shows them.
 Run in C:\\thunderbird-cafe\\renderer-tiles:  python video\\dev\\card_art.py"""
@@ -47,16 +47,26 @@ def play_button(d, cx, cy, r, line):
     d.polygon([(cx - s * 0.7, cy - s), (cx - s * 0.7, cy + s), (cx + s, cy)], fill=(245, 245, 245))
 
 
+SUBTITLE = 'Video from people\'s own accounts, a second at a time'
+BOTTOM = 'Each piece of video is checked against its CID address as it arrives'   # the owner's line, Nov 29
+KNOB_TOP = 555   # the white knob on the seconds bar: the highest thing on the bar
+
+
 def banner():
     w, h = 1280, 720
     img = backdrop(w, h)
     d = ImageDraw.Draw(img)
-    play_button(d, w // 2, 300, 92, 5)
+    d.text((90, 64), 'Clips', font=font(FONTS, 72), fill=(255, 255, 255))
+    d.text((92, 152), SUBTITLE, font=font(FONTS_R, 34), fill=(225, 225, 235))
+    # the play button centred between the subtitle's lowest ink and the knob's top (owner, Nov 29), measured with the
+    # font actually used, so it stays centred whichever font this computer has
+    below = d.textbbox((92, 152), SUBTITLE, font=font(FONTS_R, 34))[3]
+    play_button(d, w // 2, round((below + KNOB_TOP) / 2), 92, 5)
     seconds(d, 90, 560, w - 180, 18, 40, 15, 2, 4)
-    d.ellipse([90 + (w - 180) * 13 / 40 - 14, 555, 90 + (w - 180) * 13 / 40 + 14, 583], fill=(255, 255, 255))
-    d.text((90, 64), 'Videos', font=font(FONTS, 72), fill=(255, 255, 255))
-    d.text((92, 152), 'Video from people\'s own accounts, a second at a time', font=font(FONTS_R, 34), fill=(225, 225, 235))
-    d.text((90, 610), 'Each piece checked against its address as it arrives  ·  or just the sound', font=font(FONTS_R, 28), fill=(200, 200, 215))
+    d.ellipse([90 + (w - 180) * 13 / 40 - 14, KNOB_TOP, 90 + (w - 180) * 13 / 40 + 14, KNOB_TOP + 28], fill=(255, 255, 255))
+    d.text((90, 610), BOTTOM, font=font(FONTS_R, 28), fill=(200, 200, 215))
+    right = d.textbbox((90, 610), BOTTOM, font=font(FONTS_R, 28))[2]
+    assert right <= w - 90, f'the bottom line runs to x {right}, past the right margin'
     img.save(OUT / 'banner.png', optimize=True)
 
 

@@ -84,7 +84,7 @@ export const TRACK_TILES = {
 // Raku pins it for video records. Published on its own with publish.mjs --video.
 export const VIDEO_TILES = {
   'video-renderer': {
-    name: 'Videos',
+    name: 'Clips',
     description: "Plays a video (a cafe.thunderbird.video.track record) stored as MUXL pieces: it fetches only the seconds you watch, checks each piece against its address as it arrives, and can play just the sound. Credits and links come from the record. Raku opens this when you open a video's address.",
     sizing: { width: 960, height: 540 },
     folder: 'video/tile',
@@ -93,7 +93,7 @@ export const VIDEO_TILES = {
     icon: '/icon.png',
     screenshot: '/banner.png',
     cardArt: 'python video\\dev\\card_art.py (Pillow), which writes both pictures into video\\tile\\',
-    generator: 'Videos',
+    generator: 'Clips',
     renderer: 'cafe.thunderbird.video.track',
   },
 };
