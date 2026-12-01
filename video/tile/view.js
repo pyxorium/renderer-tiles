@@ -292,3 +292,66 @@ export const PLAYER_LINE = 'Clips, a player tile chosen by the app showing this 
 // own player (Raku runs it as it is, without Clips), opened in Raku as Try one's are.
 export const MUXL_SPEC = 'https://dasl.ing/muxl.html';
 export const SQUIRREL = 'at://thunderbird.cafe/ing.dasl.masl/3n3aakxwtwswp';
+
+// ---- signatures (S2PA; claude/s2pa-video-plan.md, S8 to S11, S23) ----
+// A host that checks each piece's S2PA signature (Raku since step 4) sends, after the piece itself, a second message:
+//   { pieceSigned: "<blob cid>", from: "at://…", signed: { by: "<signer's DID>", handle, key } }   (the signature checks,
+//     by a key listed in the signer's DID document when the record was made; key: that entry's name, e.g. "s2pa")
+//   { pieceSigned, from, signed: { error } }   error: unsigned (no signature), broken (it doesn't check), not-listed (the
+//     key wasn't listed then), not-checked (the host couldn't read the DID's history: no mark either way)
+// A host that doesn't check sends nothing, and Clips shows no marks (as for an unsigned video).
+export const SIGN_ERRORS = Object.freeze(['unsigned', 'broken', 'not-listed', 'not-checked']);
+const SIGNER = /^did:(plc|key|web):[a-zA-Z0-9._:%-]{1,200}$/;
+
+/** The host's word on a piece's signature: { cid, ok: true, by, handle, key } or { cid, ok: false, error }; null when it isn't ours. */
+export function readSignedAnswer(payload, from) {
+  if (!payload || typeof payload !== 'object' || typeof payload.pieceSigned !== 'string' || payload.from !== from) return null;
+  const s = payload.signed, cid = payload.pieceSigned;
+  if (!s || typeof s !== 'object') return null;
+  if (typeof s.error === 'string') return { cid, ok: false, error: SIGN_ERRORS.includes(s.error) ? s.error : 'broken' };
+  if (typeof s.by !== 'string' || !SIGNER.test(s.by)) return null;
+  return { cid, ok: true, by: s.by, handle: typeof s.handle === 'string' && HANDLE.test(s.handle) ? s.handle : null,
+    key: typeof s.key === 'string' && /^[a-zA-Z0-9_-]{1,32}$/.test(s.key) ? s.key : null };
+}
+
+/** A second's mark from its pieces' answers so far (one per track asked): 'no' when any isn't signed (S9), 'yes' when
+ *  every piece fetched for it is (`fetched`: how many came in), else '' (not yet known, or the host couldn't check). */
+export function secondMark(answers, fetched) {
+  const got = answers.filter(Boolean);
+  if (got.some((a) => !a.ok && a.error !== 'not-checked')) return 'no';
+  const yes = got.filter((a) => a.ok).length;
+  return yes > 0 && yes >= fetched ? 'yes' : '';
+}
+
+/** "second 12", "seconds 12 and 40", "seconds 3, 12 and 40", "seconds 3, 12, 40, 41, 44 and 6 more" (from 0-based seconds). */
+export function secondsList(gs) {
+  const n = gs.map((g) => g + 1);
+  if (n.length === 1) return `second ${n[0]}`;
+  if (n.length <= 5) return `seconds ${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`;
+  return `seconds ${n.slice(0, 5).join(', ')} and ${n.length - 5} more`;
+}
+
+/** Do this piece's answer show that the video is signed at all? A good signature, or one that's there but doesn't check
+ *  (broken, not-listed); not "unsigned" or "not-checked" (an unsigned video, or a host that couldn't check, shows nothing). */
+export const showsSignature = (a) => Boolean(a && (a.ok || a.error === 'broken' || a.error === 'not-listed'));
+
+/** The Credits box's words (S23, owner Nov 30) from the marks ('yes', 'no' or '' per second) and the first good answer
+ *  (null when no second's signature checked: then the box says so). */
+export function signedWords(marks, signer) {
+  const total = marks.length;
+  const yes = marks.filter((m) => m === 'yes').length;
+  const bad = marks.flatMap((m, g) => (m === 'no' ? [g] : []));
+  const done = yes + bad.length >= total;
+  const count = !bad.length && done ? `all ${total} seconds checked`
+    : `${yes} of ${total} seconds checked${done ? '' : ' so far'}${bad.length ? `; ${secondsList(bad)} not signed` : ''}`;
+  if (!signer) {
+    return { title: 'Signatures that don\u2019t check', count: `none of ${total} seconds checked${done ? '' : ' so far'}${bad.length ? `; ${secondsList(bad)} not signed` : ''}`,
+      lines: ['Its seconds carry S2PA signatures, but none matched a key its signer listed in a DID document when this video was published. It still plays; who vouches for it is unknown.'], some: true };
+  }
+  const name = signer.handle || signer.by;
+  const lines = [signer.key
+    ? `Each second carries its own S2PA signature, checked by Raku as it arrives, against a key ${name} listed in its DID document (as #${signer.key}) when this video was published. It shows the account vouches for these bytes; the rest of the credits are its own words.`
+    : `Each second carries its own S2PA signature, checked by Raku as it arrives, by a key that is itself the signer's name (${name}): no account's DID document lists it. The rest of the credits are the record's own words.`];
+  if (bad.length) lines.push('A second that isn’t signed still plays: its address was checked like any other; only who vouches for it is missing.');
+  return { title: `Signed by ${name}`, count, lines, some: bad.length > 0 };
+}

@@ -5,7 +5,8 @@
 // checked (a changed one refused and marked, a missing one asked for again later); frame by frame at the owner's speed
 // (300 ms a file, 1.25 MB/s shared); a jump; Listen only (audio pieces only, the poster in the picture's place, the
 // time kept) and back; the five looks, remembered; the credits and a link asked of the host; to the end; not a video,
-// another format, opened alone (the banner and two videos to try, on a computer and a phone); the post slot's small layout with the top right left clear; no errors.
+// another format, opened alone (the banner and two videos to try, on a computer and a phone); the post slot's small layout with the top right left clear;
+// signatures (S2PA): none from a host that doesn't check, blue marks and the Credits box, seconds 12 and 40 not signed and still playing, a key not listed then, an unreadable history; no errors.
 // Run in the build chat: node test/browser/check_video.mjs [folder for screenshots]   (needs Playwright, and the media:
 // VIDEO_DIR, default C:\thunderbird-cafe\video-tracks\videos\waxahatchee-fruits, made there with npm run media)
 import { createRequire } from 'node:module';
@@ -192,6 +193,67 @@ try {
   await page.waitForTimeout(2500);
   const again = (await page.evaluate(() => window.__timeline)).filter((x) => x.cid === vs[5]).length;
   check('...and asked for again as the video stays on it', again >= 2, String(again));
+  await page.close();
+
+  // ---- signatures (S2PA, claude/s2pa-video-plan.md S8 to S11, S23): the stand-in answers { pieceSigned } as Raku does ----
+  const N = vs.length;
+  const sigs = (f) => f.evaluate(() => [...document.querySelectorAll('.sig')].map((c) => c.className.replace('sig', '').trim() || '.'));
+  ({ page, f, until } = await open(ctx, 's=concert&g=none'));
+  await until(() => document.querySelectorAll('.cell').length > 0);
+  await click(f, '.big');
+  await until(() => document.querySelectorAll('.cell.ok').length >= 3);
+  await page.waitForTimeout(400);
+  check('signatures: a host that doesn\'t check (Raku until now): no marks, nothing in Credits', await f.evaluate(() => document.querySelector('.sigs').hidden && window.__videos.marks === null && document.querySelector('.sheet .signed').hidden));
+  await page.close();
+  ({ page, f, until } = await open(ctx, 's=concert&g=all'));
+  await until(() => document.querySelectorAll('.cell').length > 0);
+  await click(f, '.big');
+  check('signatures: all signed: a blue line under each second as its pieces come in', await until(() => !document.querySelector('.sigs').hidden && [...document.querySelectorAll('.sig')].slice(0, 3).every((c) => c.classList.contains('yes'))), JSON.stringify(await sigs(f)));
+  check('...only under seconds that came in', (await sigs(f)).every((m, g) => m === '.' || (g < N && m === 'yes')) && (await sigs(f)).slice(-5).every((m) => m === '.'));
+  await ctl(f, 3);
+  const box = await f.evaluate(() => { const b = document.querySelector('.sheet .signed'); return { hidden: b.hidden, cls: b.className, text: b.innerText.replace(/\s+/g, ' ') }; });
+  check('...Credits: "Signed by thunderbirdwine.bsky.social: N of M seconds checked so far" at the top', !box.hidden && box.cls === 'signed' && new RegExp(`^✓ Signed by thunderbirdwine\\.bsky\\.social: \\d+ of ${N} seconds checked so far`).test(box.text), box.text);
+  check('...and what it shows: the key listed as #s2pa when the video was published', /listed in its DID document \(as #s2pa\) when this video was published/.test(box.text));
+  check('...the box above the credits list', await f.evaluate(() => { const b = document.querySelector('.sheet .signed'), d = document.querySelector('.sheet dl'); return b.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING; }));
+  await page.locator('#f').screenshot({ path: path.join(SHOTS, 'video-signed-credits.png') });
+  await ctl(f, 3);
+  await ctl(f, 1);   // Listen only: the sound pieces alone carry the mark
+  await until(() => document.getElementById('v').classList.contains('listen') && window.__videos.mode === 'listen');
+  await page.waitForTimeout(800);
+  await f.evaluate((t) => { document.getElementById('video').currentTime = t; }, Math.min(30.2, N - 3));
+  check('...Listen only: the sound piece alone marks its second', await until(() => { const s = document.querySelectorAll('.sig'); return document.getElementById('v').classList.contains('listen') && s[Math.min(30, s.length - 3)].classList.contains('yes'); }, 10000));
+  await page.close();
+  ({ page, f, until } = await open(ctx, 's=concert&g=some'));
+  await until(() => document.querySelectorAll('.cell').length > 0);
+  await click(f, '.big');
+  await until(() => document.getElementById('video').currentTime > 0.3);
+  await f.evaluate(() => { document.getElementById('video').currentTime = 11.2; });
+  check('signatures: second 12 not signed: its mark pink-red', await until(() => document.querySelectorAll('.sig')[11].classList.contains('no')), JSON.stringify((await sigs(f)).slice(8, 16)));
+  check('...the seconds after it blue (second 11, skipped by the jump, has no mark yet)', await until(() => document.querySelectorAll('.sig')[12].classList.contains('yes') && document.querySelectorAll('.sig')[13].classList.contains('yes')) && (await sigs(f))[10] === '.');
+  check('...and it still plays, through second 12 (S9)', await until(() => document.getElementById('video').currentTime > 12.6, 10000) && !(await f.evaluate(() => document.querySelectorAll('.cell')[11].classList.contains('bad'))));
+  await f.evaluate(() => { document.getElementById('video').currentTime = 39.2; });
+  check('...second 40 (a broken signature) pink-red too', await until(() => document.querySelectorAll('.sig')[39].classList.contains('no')));
+  await ctl(f, 3);
+  const box2 = await f.evaluate(() => { const b = document.querySelector('.sheet .signed'); return { cls: b.className, text: b.innerText.replace(/\s+/g, ' ') }; });
+  check('...Credits names them, in pink-red: "seconds 12 and 40 not signed", and that they still play', box2.cls === 'signed some' && /seconds checked so far; seconds 12 and 40 not signed/.test(box2.text) && /still plays/.test(box2.text), box2.text);
+  await page.locator('#f').screenshot({ path: path.join(SHOTS, 'video-signed-some.png') });
+  await ctl(f, 3);
+  await page.locator('#f').screenshot({ path: path.join(SHOTS, 'video-signed-some-bar.png') });
+  await page.close();
+  ({ page, f, until } = await open(ctx, 's=concert&g=unlisted'));
+  await until(() => document.querySelectorAll('.cell').length > 0);
+  await click(f, '.big');
+  check('signatures: a key not listed when the video was published: the marks show, pink-red', await until(() => !document.querySelector('.sigs').hidden && [...document.querySelectorAll('.sig')].slice(0, 3).every((c) => c.classList.contains('no'))));
+  await ctl(f, 3);
+  const box3 = await f.evaluate(() => { const b = document.querySelector('.sheet .signed'); return { cls: b.className, text: b.innerText.replace(/\s+/g, ' ') }; });
+  check('...Credits: "Signatures that don\'t check", no ✓', box3.cls === 'signed some' && /^Signatures that don’t check: none of \d+ seconds checked so far; seconds 1, 2/.test(box3.text) && !box3.text.includes('✓'), box3.text);
+  await page.close();
+  ({ page, f, until } = await open(ctx, 's=concert&g=unread'));
+  await until(() => document.querySelectorAll('.cell').length > 0);
+  await click(f, '.big');
+  await until(() => document.querySelectorAll('.cell.ok').length >= 3);
+  await page.waitForTimeout(400);
+  check('signatures: the history unreadable: no marks either way', await f.evaluate(() => document.querySelector('.sigs').hidden && window.__videos.marks === null));
   await page.close();
 
   // ---- other records, no host ----

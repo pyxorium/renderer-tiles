@@ -238,3 +238,62 @@ test('--video: one tile from thunderbird.cafe, with its card pictures; it prints
   assert.equal(published['track-renderer'].uri, `at://${ACCOUNT}/ing.dasl.masl/3n2sma5syva2d`, 'Tracks\' entry untouched');
   assert.ok(logs.some((l) => l.includes(`RENDERERS ('${VIDEO}'): uri '${t.uri}', cid '${t.cid}'`)), 'it prints the pin for Raku');
 });
+
+// ---- signatures (S2PA, claude/s2pa-video-plan.md S8 to S11, S23) ----
+import { readSignedAnswer, secondMark, secondsList, signedWords, showsSignature } from '../video/tile/view.js';
+
+test('a host\'s signature answer: whose (a DID), its handle and key name, or one of four errors; anything else ignored', () => {
+  const from = 'at://did:plc:joer5rzmwgec3dkr4srfmq45/cafe.thunderbird.video.track/3abc';
+  assert.deepEqual(readSignedAnswer({ pieceSigned: 'bafkreia', from, signed: { by: 'did:plc:joer5rzmwgec3dkr4srfmq45', handle: 'thunderbirdwine.bsky.social', key: 's2pa' } }, from),
+    { cid: 'bafkreia', ok: true, by: 'did:plc:joer5rzmwgec3dkr4srfmq45', handle: 'thunderbirdwine.bsky.social', key: 's2pa' });
+  assert.deepEqual(readSignedAnswer({ pieceSigned: 'bafkreia', from, signed: { error: 'not-listed' } }, from), { cid: 'bafkreia', ok: false, error: 'not-listed' });
+  assert.equal(readSignedAnswer({ pieceSigned: 'bafkreia', from, signed: { error: 'what' } }, from).error, 'broken', 'an unknown error counts as broken');
+  assert.equal(readSignedAnswer({ pieceSigned: 'bafkreia', from: 'at://someone/else', signed: { error: 'unsigned' } }, from), null, 'another record\'s');
+  assert.equal(readSignedAnswer({ pieceSigned: 'bafkreia', from, signed: { by: 'javascript:alert(1)' } }, from), null, 'not a DID');
+  const odd = readSignedAnswer({ pieceSigned: 'bafkreia', from, signed: { by: 'did:key:zQ3sh', handle: '<b>x</b>', key: 'a b' } }, from);
+  assert.equal(odd.handle, null); assert.equal(odd.key, null);
+  assert.equal(readSignedAnswer({ gotPiece: 'bafkreia', from }, from), null);
+});
+
+test('a second\'s mark: blue only when every piece fetched for it is signed, pink-red when any isn\'t (S9)', () => {
+  const ok = { ok: true }, no = { ok: false, error: 'unsigned' }, nc = { ok: false, error: 'not-checked' };
+  assert.equal(secondMark([ok, ok], 2), 'yes');
+  assert.equal(secondMark([undefined, ok], 1), 'yes', 'Listen only: the sound piece alone');
+  assert.equal(secondMark([ok], 2), '', 'the picture\'s answer not in yet');
+  assert.equal(secondMark([ok, no], 2), 'no');
+  assert.equal(secondMark([no], 1), 'no');
+  assert.equal(secondMark([nc, ok], 2), '', 'the host couldn\'t check: no mark either way');
+  assert.equal(secondMark([], 0), '');
+});
+
+test('the Credits box\'s words (S23): whose, how many seconds checked, which aren\'t signed', () => {
+  const s = { by: 'did:plc:joer5rzmwgec3dkr4srfmq45', handle: 'thunderbirdwine.bsky.social', key: 's2pa' };
+  const all = signedWords(Array(76).fill('yes'), s);
+  assert.equal(all.title, 'Signed by thunderbirdwine.bsky.social');
+  assert.equal(all.count, 'all 76 seconds checked');
+  assert.match(all.lines[0], /listed in its DID document \(as #s2pa\) when this video was published/);
+  assert.equal(all.lines.length, 1); assert.equal(all.some, false);
+  const early = signedWords([...Array(31).fill('yes'), ...Array(45).fill('')], s);
+  assert.equal(early.count, '31 of 76 seconds checked so far');
+  const marks = Array(76).fill('yes'); marks[11] = 'no'; marks[39] = 'no';
+  const some = signedWords(marks, s);
+  assert.equal(some.count, '74 of 76 seconds checked; seconds 12 and 40 not signed');
+  assert.equal(some.some, true); assert.match(some.lines[1], /still plays/);
+  assert.equal(signedWords(marks, { by: 'did:key:zQ3shX', handle: null, key: null }).title, 'Signed by did:key:zQ3shX');
+  assert.equal(secondsList([2]), 'second 3');
+  assert.equal(secondsList([2, 11, 39]), 'seconds 3, 12 and 40');
+  assert.equal(secondsList([0, 1, 2, 3, 4, 5, 6]), 'seconds 1, 2, 3, 4, 5 and 2 more');
+});
+
+test('signatures that are there but don\'t check (a key never listed, a broken one) still show, in pink-red; none at all, nothing', () => {
+  assert.equal(showsSignature({ ok: true }), true);
+  assert.equal(showsSignature({ ok: false, error: 'not-listed' }), true);
+  assert.equal(showsSignature({ ok: false, error: 'broken' }), true);
+  assert.equal(showsSignature({ ok: false, error: 'unsigned' }), false, 'an unsigned video (the concerts)');
+  assert.equal(showsSignature({ ok: false, error: 'not-checked' }), false);
+  const w = signedWords(Array(76).fill('no'), null);
+  assert.equal(w.title, 'Signatures that don\u2019t check');
+  assert.equal(w.count, 'none of 76 seconds checked; seconds 1, 2, 3, 4, 5 and 71 more not signed');
+  assert.match(w.lines[0], /none matched a key its signer listed/);
+  assert.equal(signedWords(['no', '', ''], null).count, 'none of 3 seconds checked so far; second 1 not signed');
+});

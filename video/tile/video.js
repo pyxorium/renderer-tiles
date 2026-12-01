@@ -13,11 +13,15 @@
 //      lists before it's appended, its second lit on the progress bar; the watchdog for Chrome's and Edge's stall;
 //   5. Listen only: the same with only the audio pieces (about a tenth of the bytes), the poster in the picture's place;
 //   6. the look (five CSS looks, the gear's menu) remembered in the tile's own storage when the browser keeps it;
-//   7. Credits: the record's credits and its links, each link opened by the host after it asks the viewer.
+//   7. Credits: the record's credits and its links, each link opened by the host after it asks the viewer;
+//   8. signatures (S2PA, claude/s2pa-video-plan.md): when the host checks each piece's signature and says so
+//      ({ pieceSigned }), a thin line under each second (blue: signed; pink-red: not, and it still plays) and a box at
+//      the top of Credits; a host that says nothing, or a video whose pieces carry no signature, shows neither.
 // The fetched bytes aren't kept once appended (the browser holds what it buffers): a second the browser let go of is
 // asked for again (the host may answer from its own store).
 import {
   readVideo, checkIndex, pieceAt, wanted, tracksFor, readPieceAnswer, readPicture, firstLook, sizeLine, formatTime,
+  readSignedAnswer, secondMark, signedWords, showsSignature,
   LOOKS, AHEAD, PIECE_ERRORS, VIDEO, RENDERERS_POST, TRY_VIDEOS, rakuLink, MUXL_SPEC, SQUIRREL,
 } from './view.js';
 import { cidFromDigest, sha256 } from './cid.js';
@@ -44,6 +48,10 @@ let look = firstLook(remembered(LOOK_KEY));
 let dragging = false;
 let posterUrl = null, posterAsked = null;
 let checked = [];         // per second: a Set of the track indexes whose piece came in and matched its address
+let signs = [];           // per second: the host's signature answer per track index (readSignedAnswer), when it sent one
+let signer = null;        // the first good signature answer: whose, for Credits
+let shown = false;        // a piece carries a signature (good or not): show the marks and the Credits box
+let pieceAt2 = new Map(); // a piece's cid → [[second, track index]…], to place signature answers
 const waiting = new Map();   // cid → { resolve, reject, timer }: pieces asked of the host
 const early = new Map();     // cid → promise: index.json and the inits, asked for as soon as the record came
 export const stats = { asked: [], nudges: 0 };   // for the checks: every piece asked for, in order
@@ -110,7 +118,8 @@ function drawVideo() {
   const big = el('button', { type: 'button', class: 'big', 'aria-label': 'Play' }, '▶');
   const cells = el('div', { class: 'cells', 'aria-hidden': 'true' });
   const seek = el('input', { type: 'range', class: 'seek', min: '0', max: '1000', step: '1', value: '0', 'aria-label': 'Position' });
-  const seconds = el('div', { class: 'seconds' }, cells, el('div', { class: 'played' }), el('div', { class: 'knob' }), seek);
+  const sigs = el('div', { class: 'sigs', 'aria-hidden': 'true', hidden: '' });
+  const seconds = el('div', { class: 'seconds' }, cells, sigs, el('div', { class: 'played' }), el('div', { class: 'knob' }), seek);
   const play = el('button', { type: 'button', class: 'ctl icon', 'aria-label': 'Play' }, '▶');
   const time = el('span', { class: 'time' }, `0:00 / ${formatTime(view.duration)}`);
   const listen = el('button', { type: 'button', class: 'ctl', 'aria-pressed': 'false', title: 'Listen only: just the sound, about a tenth of the data' },
@@ -128,7 +137,7 @@ function drawVideo() {
   root.dataset.state = 'video';
   root.className = 'v';
   root.replaceChildren(stage);
-  els = { video, poster, big, cells, seek, play, time, listen, mute, creditsBtn, gear, note, bar, lookmenu, lookButtons, sheet };
+  els = { video, poster, big, cells, sigs, seek, play, time, listen, mute, creditsBtn, gear, note, bar, lookmenu, lookButtons, sheet, signedBox: null };
   document.title = view.oneLine;
   setLook(look);
   drawCredits();
@@ -141,6 +150,35 @@ function drawCells() {
   const n = view.muxl.gops;
   for (let g = 0; g < n; g++) els.cells.append(el('div', { class: 'cell' }));
   for (let g = 0; g < n; g++) paintCell(g);
+  els.sigs.replaceChildren(...Array.from({ length: n }, () => el('div', { class: 'sig' })));
+  for (let g = 0; g < n; g++) paintSig(g);
+}
+// A second's signature mark (look A, owner Nov 30): blue when its pieces' signatures check, pink-red when one doesn't.
+function markOf(g) { return secondMark(signs[g] || [], (checked[g] || new Set()).size); }
+function paintSig(g) {
+  const c = els && els.sigs.children[g];
+  if (!c) return;
+  const m = shown ? markOf(g) : '';
+  c.className = `sig${m === 'yes' ? ' yes' : m === 'no' ? ' no' : ''}`;
+}
+function onSigned(payload) {
+  const a = view && readSignedAnswer(payload, view.uri);
+  if (!a) return;
+  for (const [g, i] of pieceAt2.get(a.cid) || []) (signs[g] ||= [])[i] = a;
+  if (a.ok && !signer) signer = a;
+  if (showsSignature(a) && !shown) { shown = true; if (els) els.sigs.hidden = false; for (let g = 0; g < signs.length; g++) paintSig(g); }
+  for (const [g] of pieceAt2.get(a.cid) || []) paintSig(g);
+  drawSigned();
+}
+// The box at the top of Credits (S23): whose signature, how many seconds checked, and what it shows.
+function drawSigned() {
+  const box = els && els.signedBox;
+  if (!box) return;
+  if (!shown || !view.muxl) { box.hidden = true; return; }
+  const w = signedWords(Array.from({ length: view.muxl.gops }, (_, g) => markOf(g)), signer);
+  box.className = `signed${w.some ? ' some' : ''}`;
+  box.replaceChildren(el('b', {}, signer ? `✓ ${w.title}` : w.title), `: ${w.count}`, ...w.lines.map((t) => el('p', {}, t)));
+  box.hidden = false;
 }
 function paintCell(g, loading = false) {
   const c = els && els.cells.children[g];
@@ -156,7 +194,8 @@ function drawCredits() {
   close.addEventListener('click', () => showCredits(false));
   const dl = el('dl');
   for (const [k, v] of view.credits) dl.append(el('dt', {}, k), el('dd', {}, v));
-  const kids = [el('div', { class: 'head' }, el('h2', {}, view.title), close), view.line ? el('p', { class: 'sub' }, view.line) : null, dl];
+  els.signedBox = el('div', { class: 'signed', hidden: '' });
+  const kids = [el('div', { class: 'head' }, el('h2', {}, view.title), close), view.line ? el('p', { class: 'sub' }, view.line) : null, els.signedBox, dl];
   if (view.links.length) {
     const links = el('div', { class: 'links' });
     for (const l of view.links) {
@@ -169,6 +208,7 @@ function drawCredits() {
   if (view.by) kids.push(el('p', { class: 'fine' }, `Shared by ${view.by}`));
   kids.push(el('p', { class: 'fine' }, `Stored as MUXL: ${view.muxl.gops} one-second pieces per track, each checked against its address as it arrives.`));
   els.sheet.replaceChildren(...kids);
+  drawSigned();
 }
 function showCredits(open) {
   els.sheet.hidden = !open;
@@ -318,6 +358,7 @@ async function ensure(s, g) {
         const bytes = await fetchFile(view.muxl.tracks[i].segments[g]);
         (checked[g] ||= new Set()).add(i);
         paintCell(g, true);
+        paintSig(g);
         return bytes;
       }));
     } catch (e) {
@@ -520,6 +561,10 @@ function forget() {
   session = null;
   times = null;
   checked = [];
+  signs = [];
+  signer = null;
+  shown = false;
+  pieceAt2 = new Map();
   if (posterUrl) URL.revokeObjectURL(posterUrl);
   posterUrl = posterAsked = null;
   root.classList.remove('started', 'listen', 'idle', 'credits-open');
@@ -552,6 +597,8 @@ async function onRecord(payload) {
     return;
   }
   checked = Array.from({ length: view.muxl.gops }, () => new Set());
+  signs = Array.from({ length: view.muxl.gops }, () => []);
+  view.muxl.tracks.forEach((t, i) => t.segments.forEach((s, g) => { const at = pieceAt2.get(s.cid) || []; at.push([g, i]); pieceAt2.set(s.cid, at); }));
   drawCells();
   updateTime(0);
   const listenOk = supported('listen');
@@ -575,6 +622,7 @@ function onPicture(payload) {
 function onPayload(payload) {
   if (payload && typeof payload === 'object') {
     if (typeof payload.gotPiece === 'string') { onPiece(payload); return; }
+    if (typeof payload.pieceSigned === 'string') { onSigned(payload); return; }
     if (typeof payload.gotPicture === 'string') { onPicture(payload); return; }
     if (typeof payload.got === 'string') return;
   }
@@ -590,4 +638,5 @@ drawWaiting();
   api.listen();
   setTimeout(() => { if (!heard) drawNoHost(); }, NO_HOST_MS);
 })();
-globalThis.__videos = { stats, get mode() { return mode; }, get checked() { return checked.map((s) => [...s]); } };
+globalThis.__videos = { stats, get mode() { return mode; }, get checked() { return checked.map((s) => [...s]); },
+  get marks() { return shown ? signs.map((_, g) => markOf(g)) : null; }, get signer() { return signer; } };

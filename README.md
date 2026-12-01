@@ -258,6 +258,17 @@ claude/video-tile-lessons.md). The first video: Waxahatchee, "Fruits of My Labor
   the record's links as buttons, each asked of the host (`{ link }`; Raku shows it in its link message first: a tile
   can't open pages itself); last, **Player** ("Clips, a player tile chosen by the app showing this video": true in any
   host, so it travels with Clips); "Shared by @handle".
+- **Signatures (S2PA, Dec 2026; claude/s2pa-video-plan.md S8 to S11, S23):** a host that checks each piece's S2PA
+  signature (Raku since Dec 2026) sends, after the piece, `{ pieceSigned, from, signed: { by, handle, key } }` or
+  `{ … signed: { error } }` (`unsigned`, `broken`, `not-listed`, `not-checked`). Once any piece carries a signature
+  (good, broken or not listed), a thin line shows under each second (look A, owner Nov 30): blue when every piece fetched
+  for it is signed, pink-red when one isn't (it still plays: only who vouches for it is missing); and a box at the top of
+  Credits: "✓ Signed by thunderbirdwine.bsky.social: all 76 seconds checked" (or "… of 76 seconds checked so far",
+  "…; seconds 12 and 40 not signed"), with a line on what it shows (the key listed in the signer's DID document, as
+  #s2pa, when the video was published); with no good signature, "Signatures that don't check". An unsigned video, a
+  host that doesn't check, or one that couldn't read the history (`not-checked`) shows neither. The stand-in host's
+  "Signatures" buttons answer as Raku does (all signed; seconds 12 and 40 not signed; a key not listed then; the
+  history unreadable). Mockup: `claude/clips-signature-mockup.html`.
 - **Opened alone** (no host, or a host that sends no record): what Clips is (the owner's words, Nov 29: two paragraphs
   on what it does and the two pieces per second, each checked against its own CID), its banner standing still, and **Try one**:
   the two videos (*Fruits of My Labor*, Waxahatchee at Red Rocks; *One More Short Song*, the Otis Taylor Band at Dazzle),

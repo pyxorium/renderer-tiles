@@ -118,3 +118,15 @@ body { font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
 .v.is-small .lookmenu { bottom: 64px; width: 172px; }
 .v.is-small .lookmenu h2 { display: none; }
 .v.is-tiny .volume { display: none; }
+
+/* Signatures (S2PA, claude/s2pa-video-plan.md S10, S23; look A, owner Nov 30): a thin line under each second, blue once
+   its pieces' signatures check, pink-red when one doesn't (it still plays); shown only when the host checks and at least
+   one piece is signed. Credits' box at the top says whose signature and how many seconds were checked. */
+.sigs { position: absolute; left: 0; right: 0; top: 19px; height: 2px; display: flex; gap: 1px; pointer-events: none; }
+.sig { flex: 1; }
+.sig.yes { background: #6cb6ff; }
+.sig.no { background: #ff7b72; }
+.sheet .signed { margin: 2px 0 12px; padding: 10px 12px; border-radius: 8px; background: rgba(108, 182, 255, 0.10); border: 1px solid rgba(108, 182, 255, 0.35); font-size: 14px; }
+.sheet .signed.some { background: rgba(255, 123, 114, 0.10); border-color: rgba(255, 123, 114, 0.45); }
+.sheet .signed b { font-weight: 600; }
+.sheet .signed p { margin: 4px 0 0; font-size: 12.5px; color: rgba(241, 236, 227, 0.72); }
