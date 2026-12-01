@@ -6,7 +6,7 @@
 // (300 ms a file, 1.25 MB/s shared); a jump; Listen only (audio pieces only, the poster in the picture's place, the
 // time kept) and back; the five looks, remembered; the credits and a link asked of the host; to the end; not a video,
 // another format, opened alone (the banner and two videos to try, on a computer and a phone); the post slot's small layout with the top right left clear;
-// signatures (S2PA): none from a host that doesn't check, blue marks and the Credits box, seconds 12 and 40 not signed and still playing, a key not listed then, an unreadable history; no errors.
+// signatures (S2PA): none from a host that doesn't check, blue marks and the Credits box, seconds 12 and 40 not signed and still playing, a key not listed then, an unreadable history; the host's own name in the box and a refusal (RH13); no errors.
 // Run in the build chat: node test/browser/check_video.mjs [folder for screenshots]   (needs Playwright, and the media:
 // VIDEO_DIR, default C:\thunderbird-cafe\video-tracks\videos\waxahatchee-fruits, made there with npm run media)
 import { createRequire } from 'node:module';
@@ -222,6 +222,25 @@ try {
   await page.waitForTimeout(800);
   await f.evaluate((t) => { document.getElementById('video').currentTime = t; }, Math.min(30.2, N - 3));
   check('...Listen only: the sound piece alone marks its second', await until(() => { const s = document.querySelectorAll('.sig'); return document.getElementById('v').classList.contains('listen') && s[Math.min(30, s.length - 3)].classList.contains('yes'); }, 10000));
+  check('...without a host name: "checked by the page showing this video"', /checked by the page showing this video as it arrives/.test(box.text), box.text);
+  await page.close();
+  // The page names itself (claude/renderer-host-module-plan.md, RH13, RH14): the blog sends "thunderbird.cafe"
+  ({ page, f, until } = await open(ctx, 's=concert&g=all&n=thunderbird.cafe'));
+  await until(() => document.querySelectorAll('.cell').length > 0);
+  await click(f, '.big');
+  await until(() => [...document.querySelectorAll('.sig')].slice(0, 2).every((c) => c.classList.contains('yes')));
+  await ctl(f, 3);
+  const boxN = await f.evaluate(() => document.querySelector('.sheet .signed').innerText.replace(/\s+/g, ' '));
+  check('signatures: a host that names itself: "checked by thunderbird.cafe as it arrives"', /checked by thunderbird\.cafe as it arrives/.test(boxN), boxN);
+  await page.locator('#f').screenshot({ path: path.join(SHOTS, 'video-signed-named-host.png') });
+  await page.close();
+  ({ page, f, until } = await open(ctx, 's=concert&a=lost5&n=thunderbird.cafe'));
+  await until(() => document.querySelectorAll('.cell').length > 0);
+  await click(f, '.big');
+  await until(() => document.getElementById('video').currentTime > 0.3);
+  await f.evaluate(() => { document.getElementById('video').currentTime = 5.2; });
+  const lostText = await until(() => /thunderbird\.cafe couldn't fetch the video from its account's server\./.test(document.querySelector('.note').textContent));
+  check('...and in a refusal: "thunderbird.cafe couldn\'t fetch the video from its account\'s server."', Boolean(lostText));
   await page.close();
   ({ page, f, until } = await open(ctx, 's=concert&g=some'));
   await until(() => document.querySelectorAll('.cell').length > 0);

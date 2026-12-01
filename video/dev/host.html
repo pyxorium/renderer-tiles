@@ -38,6 +38,10 @@
   <button data-g="some">Seconds 12, 40 not signed</button>
   <button data-g="unread">History unreadable</button>
   <button data-g="unlisted">Key not listed then</button>
+  <span><b>Host name</b></span>
+  <button data-n="" aria-pressed="true">None (as Raku before Dec 2026)</button>
+  <button data-n="Raku">Raku</button>
+  <button data-n="thunderbird.cafe">thunderbird.cafe</button>
   <span><b>Width</b></span>
   <button data-w="wide" aria-pressed="true">Computer</button>
   <button data-w="phone">Phone</button>
@@ -53,9 +57,11 @@ const slow = ['lat', 'bw'].filter((k) => q.get(k)).map((k) => `${k}=${q.get(k)}`
 const frame = document.getElementById('f');
 const log = document.getElementById('log');
 const say = (s) => { log.textContent += s + '\n'; log.scrollTop = log.scrollHeight; };
-let sample = q.get('s') || 'concert', pieceMode = q.get('a') || 'send', signMode = q.get('g') || 'none';
+let sample = q.get('s') || 'concert', pieceMode = q.get('a') || 'send', signMode = q.get('g') || 'none', hostName = q.get('n') || '';
 const choose = (attr, v) => { for (const b of document.querySelectorAll(`[data-${attr}]`)) b.setAttribute('aria-pressed', String(b.dataset[attr] === v)); };
-choose('s', sample); choose('a', pieceMode); choose('g', signMode);
+choose('s', sample); choose('a', pieceMode); choose('g', signMode); choose('n', hostName);
+// The host's own name (claude/renderer-host-module-plan.md, RH13): sent with the record when chosen.
+for (const b of document.querySelectorAll('[data-n]')) b.onclick = () => { hostName = b.dataset.n; choose('n', hostName); load(); };
 for (const b of document.querySelectorAll('[data-g]')) b.onclick = () => { signMode = b.dataset.g; choose('g', signMode); load(); };
 for (const b of document.querySelectorAll('[data-s]')) b.onclick = () => { sample = b.dataset.s; choose('s', sample); load(); };
 for (const b of document.querySelectorAll('[data-a]')) b.onclick = () => { pieceMode = b.dataset.a; choose('a', pieceMode); load(); };
@@ -82,7 +88,8 @@ function signedFor(cid) {
 const payloadOf = (name) => {
   if (name === 'song') return { uri: `at://${P}/cafe.thunderbird.audio.track/3n2caaaaaaaag`, cid: 'bafyreisong', did: P, handle: 'pyxorium.com', collection: 'cafe.thunderbird.audio.track', rkey: '3n2caaaaaaaag', value: { title: 'A song' } };
   const value = name === 'webm' ? { ...record, format: 'webm', muxl: undefined } : record;
-  return { uri: `at://${P}/${KIND}/3n3cvideoaaa2`, cid: 'bafyreisamplerecordaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', did: P, handle: 'pyxorium.com', collection: KIND, rkey: '3n3cvideoaaa2', value };
+  return { uri: `at://${P}/${KIND}/3n3cvideoaaa2`, cid: 'bafyreisamplerecordaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', did: P, handle: 'pyxorium.com', collection: KIND, rkey: '3n3cvideoaaa2', value,
+    ...(hostName ? { host: { name: hostName } } : {}) };
 };
 const send = (payload, transfer) => frame.contentWindow.postMessage({ action: 'tiles-protocol-down-data-payload', payload }, '*', transfer || []);
 window.__asked = [];

@@ -21,7 +21,7 @@
 // asked for again (the host may answer from its own store).
 import {
   readVideo, checkIndex, pieceAt, wanted, tracksFor, readPieceAnswer, readPicture, firstLook, sizeLine, formatTime,
-  readSignedAnswer, secondMark, signedWords, showsSignature,
+  readSignedAnswer, secondMark, signedWords, showsSignature, pieceErrorText,
   LOOKS, AHEAD, PIECE_ERRORS, VIDEO, RENDERERS_POST, TRY_VIDEOS, rakuLink, MUXL_SPEC, SQUIRREL,
 } from './view.js';
 import { cidFromDigest, sha256 } from './cid.js';
@@ -96,7 +96,7 @@ function settle(cid, bytes, error) {
   waiting.delete(cid);
   clearTimeout(entry.timer);
   for (const w of entry.also) {
-    if (error) w.reject(Object.assign(new Error(PIECE_ERRORS[error] || PIECE_ERRORS['not-found']), { word: error }));
+    if (error) w.reject(Object.assign(new Error(pieceErrorText(error, view && view.host)), { word: error }));
     else w.resolve(bytes);
   }
 }
@@ -175,7 +175,7 @@ function drawSigned() {
   const box = els && els.signedBox;
   if (!box) return;
   if (!shown || !view.muxl) { box.hidden = true; return; }
-  const w = signedWords(Array.from({ length: view.muxl.gops }, (_, g) => markOf(g)), signer);
+  const w = signedWords(Array.from({ length: view.muxl.gops }, (_, g) => markOf(g)), signer, view.host);
   box.className = `signed${w.some ? ' some' : ''}`;
   box.replaceChildren(el('b', {}, signer ? `✓ ${w.title}` : w.title), `: ${w.count}`, ...w.lines.map((t) => el('p', {}, t)));
   box.hidden = false;
@@ -245,7 +245,7 @@ function drawNoHost() {
     el('h1', {}, 'Clips'),
     el('p', {}, el('b', {}, "This is a renderer tile: it runs in a host and plays videos that live in people's atproto accounts."),
       " Clips holds no video itself. Open a video's address in Raku, and Raku hands Clips the video's record. The video is stored in one-second increments."),
-    el('p', {}, "For each second of the video, Clips asks Raku for two pieces as they're needed: imagery (about 30 frames, starting on a keyframe picture) and the corresponding sound. Clips then checks every imagery and sound piece against its own address (its CID), and plays them. \"Listen only\" fetches just the video's sound."),
+    el('p', {}, "For each second of the video, Clips asks the page showing it (Raku, for example, or a blog post) for two pieces as they're needed: imagery (about 30 frames, starting on a keyframe picture) and the corresponding sound. Clips then checks every imagery and sound piece against its own address (its CID), and plays them. \"Listen only\" fetches just the video's sound."),
     el('h2', {}, 'Try one:'),
     tries,
     el('p', {}, "Or paste a video's address into Raku's address box."),

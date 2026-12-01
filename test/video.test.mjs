@@ -297,3 +297,26 @@ test('signatures that are there but don\'t check (a key never listed, a broken o
   assert.match(w.lines[0], /none matched a key its signer listed/);
   assert.equal(signedWords(['no', '', ''], null).count, 'none of 3 seconds checked so far; second 1 not signed');
 });
+
+// The page names itself (claude/renderer-host-module-plan.md, RH13, RH14): Clips says who checked and who fetched.
+import { readHostName, pieceErrorText, HOST_FALLBACK } from '../video/tile/view.js';
+test('the host\'s own name: in the signature box and the refusals; without one, "the page showing this video"', () => {
+  assert.equal(readVideo(concert({}, { host: { name: 'thunderbird.cafe' } })).host, 'thunderbird.cafe');
+  assert.equal(readVideo(concert()).host, null, 'today\'s Raku sends no name');
+  for (const bad of [{ name: '' }, { name: 'x'.repeat(65) }, { name: '<b>Raku</b>' }, { name: 'a\nb' }, { name: 5 }, 'Raku', null]) assert.equal(readHostName(bad), null, JSON.stringify(bad));
+  assert.equal(readHostName({ name: '  Raku ' }), 'Raku');
+  const s = { by: 'did:plc:joer5rzmwgec3dkr4srfmq45', handle: 'thunderbirdwine.bsky.social', key: 's2pa' };
+  assert.match(signedWords(Array(76).fill('yes'), s, 'Raku').lines[0], /^Each second carries its own S2PA signature, checked by Raku as it arrives, against a key thunderbirdwine\.bsky\.social listed/);
+  assert.match(signedWords(Array(76).fill('yes'), s, 'thunderbird.cafe').lines[0], /checked by thunderbird\.cafe as it arrives/);
+  assert.match(signedWords(Array(76).fill('yes'), s).lines[0], /checked by the page showing this video as it arrives/);
+  assert.match(signedWords(['yes'], { by: 'did:key:zQ3shX', handle: null, key: null }, 'Raku').lines[0], /checked by Raku as it arrives, by a key that is itself/);
+  assert.equal(HOST_FALLBACK, 'the page showing this video');
+  assert.equal(pieceErrorText('not-found', 'thunderbird.cafe'), "thunderbird.cafe couldn't fetch the video from its account's server.");
+  assert.equal(pieceErrorText('not-found'), "The page showing this video couldn't fetch the video from its account's server.");
+  assert.equal(pieceErrorText('not-allowed', 'Raku'), "Raku won't fetch this video's files for this tile.");
+  assert.equal(pieceErrorText('too-big', 'Raku'), 'A piece of this video is larger than Raku fetches.');
+  assert.equal(pieceErrorText('too-big'), 'A piece of this video is larger than the page showing this video fetches.');
+  assert.equal(pieceErrorText('changed', 'Raku'), "A file on the server doesn't match the video's record.");
+  assert.equal(pieceErrorText('no-such-word', 'Raku'), "Raku couldn't fetch the video from its account's server.");
+  for (const w of Object.keys(PIECE_ERRORS)) assert.ok(!/\bRaku\b/.test(PIECE_ERRORS[w]), `${w}: no host named in the words themselves`);
+});

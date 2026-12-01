@@ -3,7 +3,9 @@
 // and plays it.
 //
 // The host (Raku, or any page that speaks the tiles spec's data protocol, tp-data) sends one payload:
-//   { uri, cid, did, handle, collection, rkey, value }
+//   { uri, cid, did, handle, collection, rkey, value, host }
+// host (optional, since Dec 2026; claude/renderer-host-module-plan.md, RH13): { name }, the host's own name ("Raku",
+// "thunderbird.cafe"), used where Clips says who checked or fetched; without one, "the page showing this video".
 // value is a cafe.thunderbird.video.track record exactly as stored (lexicon in pyxorium/video-tracks): title, artist,
 // album, durationMs, width, height, format ("muxl"), muxl { index, header, flat { cid, size }, tracks [{ kind, codec,
 // init, segments }] }, poster, imageBlob, credits [{ role, name }], links [{ label, url }], recording { date, venue,
@@ -187,6 +189,7 @@ export function readVideo(payload) {
   return {
     kind: 'video', uri: typeof p.uri === 'string' ? p.uri : '', did, rkey, by, title, artist, where, line, oneLine, duration,
     width: w, height: h, credits, links, poster: poster ? { cid: poster.cid } : null, format, muxl, bytes, audioBytes,
+    host: readHostName(p.host),
   };
 }
 
@@ -235,17 +238,33 @@ export function tracksFor(mode, muxl) {
   return muxl.tracks.map((t, i) => (mode === 'listen' && t.kind !== 'audio' ? -1 : i)).filter((i) => i >= 0);
 }
 
-/** Why a file couldn't be had, from the host's error word. */
+/** The host's own name, as it gives it ({ name }: at most 64 characters, no control characters or angle brackets), or null. */
+export function readHostName(h) {
+  const n = h && typeof h === 'object' && typeof h.name === 'string' ? h.name.trim() : '';
+  return n && n.length <= 64 && !/[\u0000-\u001f\u007f<>]/.test(n) ? n : null;
+}
+/** Who checked or fetched, in Clips' words: the host's own name, or (without one) this. RH13. */
+export const HOST_FALLBACK = 'the page showing this video';
+const atStart = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Why a file couldn't be had, from the host's error word ({host}: the host's name, or HOST_FALLBACK; see pieceErrorText). */
 export const PIECE_ERRORS = Object.freeze({
-  'not-allowed': "Raku won't fetch this video's files for this tile.",
+  'not-allowed': "{Host} won't fetch this video's files for this tile.",
   'too-many': 'This tab has fetched as many files as it may. Reload it to watch again.',
-  'too-big': 'A piece of this video is larger than Raku fetches.',
+  'too-big': 'A piece of this video is larger than {host} fetches.',
   changed: "A file on the server doesn't match the video's record.",
-  'not-found': "Raku couldn't fetch the video from its account's server.",
+  'not-found': "{Host} couldn't fetch the video from its account's server.",
   'no-answer': 'No answer from the page showing this tile.',
   mismatch: "A piece didn't match its address, so it isn't played.",
   'cant-play': "This browser can't play this video's pieces.",
 });
+
+/** The words for an error word, with the host's name (or HOST_FALLBACK) in place; unknown words read as not-found. */
+export function pieceErrorText(word, host = null) {
+  const t = PIECE_ERRORS[word] || PIECE_ERRORS['not-found'];
+  const who = host || HOST_FALLBACK;
+  return t.replace('{Host}', host ? who : atStart(who)).replace('{host}', who);
+}
 
 /** An answer to a piece request: { cid, kind: 'bytes', bytes } or { cid, kind: 'error', error }, or null when it isn't one for `from`. */
 export function readPieceAnswer(payload, from) {
@@ -337,7 +356,7 @@ export const showsSignature = (a) => Boolean(a && (a.ok || a.error === 'broken' 
 
 /** The Credits box's words (S23, owner Nov 30) from the marks ('yes', 'no' or '' per second) and the first good answer
  *  (null when no second's signature checked: then the box says so). */
-export function signedWords(marks, signer) {
+export function signedWords(marks, signer, host = null) {
   const total = marks.length;
   const yes = marks.filter((m) => m === 'yes').length;
   const bad = marks.flatMap((m, g) => (m === 'no' ? [g] : []));
@@ -349,9 +368,10 @@ export function signedWords(marks, signer) {
       lines: ['Its seconds carry S2PA signatures, but none matched a key its signer listed in a DID document when this video was published. It still plays; who vouches for it is unknown.'], some: true };
   }
   const name = signer.handle || signer.by;
+  const who = host || HOST_FALLBACK;   // RH13: the host's own name, e.g. "Raku" or "thunderbird.cafe"
   const lines = [signer.key
-    ? `Each second carries its own S2PA signature, checked by Raku as it arrives, against a key ${name} listed in its DID document (as #${signer.key}) when this video was published. It shows the account vouches for these bytes; the rest of the credits are its own words.`
-    : `Each second carries its own S2PA signature, checked by Raku as it arrives, by a key that is itself the signer's name (${name}): no account's DID document lists it. The rest of the credits are the record's own words.`];
+    ? `Each second carries its own S2PA signature, checked by ${who} as it arrives, against a key ${name} listed in its DID document (as #${signer.key}) when this video was published. It shows the account vouches for these bytes; the rest of the credits are its own words.`
+    : `Each second carries its own S2PA signature, checked by ${who} as it arrives, by a key that is itself the signer's name (${name}): no account's DID document lists it. The rest of the credits are the record's own words.`];
   if (bad.length) lines.push('A second that isn’t signed still plays: its address was checked like any other; only who vouches for it is missing.');
   return { title: `Signed by ${name}`, count, lines, some: bad.length > 0 };
 }

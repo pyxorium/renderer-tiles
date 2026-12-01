@@ -269,6 +269,12 @@ claude/video-tile-lessons.md). The first video: Waxahatchee, "Fruits of My Labor
   host that doesn't check, or one that couldn't read the history (`not-checked`) shows neither. The stand-in host's
   "Signatures" buttons answer as Raku does (all signed; seconds 12 and 40 not signed; a key not listed then; the
   history unreadable). Mockup: `claude/clips-signature-mockup.html`.
+- **The host's own name (Dec 2026; claude/renderer-host-module-plan.md, RH13):** a host may send `host: { name }` with
+  the record (at most 64 characters). Clips uses it where it says who checked or fetched: the signature box ("…checked
+  by Raku as it arrives…", "…checked by thunderbird.cafe as it arrives…") and three refusals ("thunderbird.cafe
+  couldn't fetch the video from its account's server."; "… won't fetch this video's files…"; "…larger than … fetches").
+  Without a name: "the page showing this video". The stand-in host's "Host name" buttons send none, "Raku" or
+  "thunderbird.cafe". The opened-alone page says Clips asks "the page showing it (Raku, for example, or a blog post)".
 - **Opened alone** (no host, or a host that sends no record): what Clips is (the owner's words, Nov 29: two paragraphs
   on what it does and the two pieces per second, each checked against its own CID), its banner standing still, and **Try one**:
   the two videos (*Fruits of My Labor*, Waxahatchee at Red Rocks; *One More Short Song*, the Otis Taylor Band at Dazzle),
