@@ -38,6 +38,10 @@
   <button data-g="some">Seconds 12, 40 not signed</button>
   <button data-g="unread">History unreadable</button>
   <button data-g="unlisted">Key not listed then</button>
+  <span><b>Sources</b></span>
+  <button data-o="none" aria-pressed="true">Not named (as renderer-host 0.3.0, the blog)</button>
+  <button data-o="pds">All from the PDS</button>
+  <button data-o="mixA">Round A's layout</button>
   <span><b>Host name</b></span>
   <button data-n="" aria-pressed="true">None (as Raku before Dec 2026)</button>
   <button data-n="Raku">Raku</button>
@@ -57,11 +61,12 @@ const slow = ['lat', 'bw'].filter((k) => q.get(k)).map((k) => `${k}=${q.get(k)}`
 const frame = document.getElementById('f');
 const log = document.getElementById('log');
 const say = (s) => { log.textContent += s + '\n'; log.scrollTop = log.scrollHeight; };
-let sample = q.get('s') || 'concert', pieceMode = q.get('a') || 'send', signMode = q.get('g') || 'none', hostName = q.get('n') || '';
+let sample = q.get('s') || 'concert', pieceMode = q.get('a') || 'send', signMode = q.get('g') || 'none', hostName = q.get('n') || '', srcMode = q.get('o') || 'none';
 const choose = (attr, v) => { for (const b of document.querySelectorAll(`[data-${attr}]`)) b.setAttribute('aria-pressed', String(b.dataset[attr] === v)); };
-choose('s', sample); choose('a', pieceMode); choose('g', signMode); choose('n', hostName);
+choose('s', sample); choose('a', pieceMode); choose('g', signMode); choose('n', hostName); choose('o', srcMode);
 // The host's own name (claude/renderer-host-module-plan.md, RH13): sent with the record when chosen.
 for (const b of document.querySelectorAll('[data-n]')) b.onclick = () => { hostName = b.dataset.n; choose('n', hostName); load(); };
+for (const b of document.querySelectorAll('[data-o]')) b.onclick = () => { srcMode = b.dataset.o; choose('o', srcMode); load(); };
 for (const b of document.querySelectorAll('[data-g]')) b.onclick = () => { signMode = b.dataset.g; choose('g', signMode); load(); };
 for (const b of document.querySelectorAll('[data-s]')) b.onclick = () => { sample = b.dataset.s; choose('s', sample); load(); };
 for (const b of document.querySelectorAll('[data-a]')) b.onclick = () => { pieceMode = b.dataset.a; choose('a', pieceMode); load(); };
@@ -84,6 +89,20 @@ function signedFor(cid) {
   if (signMode === 'some' && g === 11) return { error: 'unsigned' };
   if (signMode === 'some' && g === 39) return { error: 'broken' };
   return SIGNER;
+}
+// Sources, as renderer-host 0.4.0 names them (Round B of mixed sources, claude/muxl-mixed-sources-notes.md, MX13 to
+// MX16): { source: { name, kind } } with each piece. Round A's layout: the app for everything but 20s to 29s (both
+// tracks), 40s's picture and 50s's sound, which came from the PDS.
+const APP_SRC = { name: 'muxl-pieces-lab.fly.dev', kind: 'other' }, PDS_SRC = { name: "pyxorium.com's PDS", kind: 'pds' };
+const kindOf = new Map();
+if (record) record.muxl.tracks.forEach((t) => t.segments.forEach((b) => kindOf.set(b.ref.$link, t.kind)));
+function sourceFor(cid) {
+  if (srcMode === 'none') return null;
+  if (srcMode === 'pds') return PDS_SRC;
+  const g = secondOf.get(cid), k = kindOf.get(cid);
+  if (g === undefined) return APP_SRC;
+  if ((g >= 20 && g <= 29) || (g === 40 && k === 'video') || (g === 50 && k === 'audio')) return PDS_SRC;
+  return APP_SRC;
 }
 const payloadOf = (name) => {
   if (name === 'song') return { uri: `at://${P}/cafe.thunderbird.audio.track/3n2caaaaaaaag`, cid: 'bafyreisong', did: P, handle: 'pyxorium.com', collection: 'cafe.thunderbird.audio.track', rkey: '3n2caaaaaaaag', value: { title: 'A song' } };
@@ -118,7 +137,8 @@ addEventListener('message', async (e) => {
     const entry = window.__timeline.find((x) => x.cid === p.piece && !x.sent);
     if (entry) entry.sent = t0();
     const kb = Math.round(bytes.byteLength / 1024);
-    send({ gotPiece: p.piece, from: p.from, bytes }, [bytes]);
+    const source = sourceFor(p.piece);
+    send({ gotPiece: p.piece, from: p.from, bytes, ...(source ? { source } : {}) }, [bytes]);
     say(`piece ${p.piece.slice(-8)} (${kb} KB)`);
     const signed = signedFor(p.piece);
     if (signed) setTimeout(() => send({ pieceSigned: p.piece, from: p.from, signed }), 40);

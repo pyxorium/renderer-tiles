@@ -150,7 +150,7 @@ test('the player\'s rules: the second a time is in, what to have in hand (watche
 test('answers: a piece\'s bytes or a known error word, only for the record shown; the poster\'s picture', () => {
   const from = `at://${P}/${VIDEO}/3n3cvideoaaa2`;
   const bytes = new ArrayBuffer(8);
-  assert.deepEqual(readPieceAnswer({ gotPiece: cid('v', 3), from, bytes }, from), { cid: cid('v', 3), kind: 'bytes', bytes });
+  assert.deepEqual(readPieceAnswer({ gotPiece: cid('v', 3), from, bytes }, from), { cid: cid('v', 3), kind: 'bytes', bytes, source: null });
   assert.deepEqual(readPieceAnswer({ gotPiece: cid('v', 3), from, error: 'too-many' }, from), { cid: cid('v', 3), kind: 'error', error: 'too-many' });
   assert.equal(readPieceAnswer({ gotPiece: cid('v', 3), from, error: 'whatever' }, from).error, 'not-found');
   assert.equal(readPieceAnswer({ gotPiece: cid('v', 3), from: 'at://someone/else', bytes }, from), null);
@@ -319,4 +319,50 @@ test('the host\'s own name: in the signature box and the refusals; without one, 
   assert.equal(pieceErrorText('changed', 'Raku'), "A file on the server doesn't match the video's record.");
   assert.equal(pieceErrorText('no-such-word', 'Raku'), "Raku couldn't fetch the video from its account's server.");
   for (const w of Object.keys(PIECE_ERRORS)) assert.ok(!/\bRaku\b/.test(PIECE_ERRORS[w]), `${w}: no host named in the words themselves`);
+});
+
+// Where pieces came from (Round B of mixed sources, claude/muxl-mixed-sources-notes.md, MX13 to MX16; owner Dec 4).
+import { readSource, sourceCounts, sourcesMixed, sourceHalves, sourcesWords, SOURCE_KINDS } from '../video/tile/view.js';
+test('a piece\'s source: { name, kind } with kind pds or other, plain text; anything else ignored', () => {
+  const from = `at://${P}/${VIDEO}/3n3cvideoaaa2`;
+  const bytes = new ArrayBuffer(8);
+  assert.deepEqual(readPieceAnswer({ gotPiece: cid('v', 3), from, bytes, source: { name: 'muxl-pieces-lab.fly.dev', kind: 'other' } }, from).source,
+    { name: 'muxl-pieces-lab.fly.dev', kind: 'other' });
+  assert.deepEqual(readSource({ name: "  pyxorium.com's PDS ", kind: 'pds' }), { name: "pyxorium.com's PDS", kind: 'pds' });
+  for (const bad of [null, 'pds', { name: 'x', kind: 'iroh' }, { name: '', kind: 'pds' }, { name: 'x'.repeat(121), kind: 'pds' }, { name: 4, kind: 'pds' }, { kind: 'other' }])
+    assert.equal(readSource(bad), null, JSON.stringify(bad));
+  assert.equal(readSource({ name: 'a\u0000b', kind: 'pds' }).name, 'ab');
+  assert.deepEqual(SOURCE_KINDS, ['pds', 'other']);
+  assert.equal(readPieceAnswer({ gotPiece: cid('v', 3), from, error: 'too-many', source: { name: 'x', kind: 'pds' } }, from).source, undefined, 'errors carry none');
+});
+
+test('Round A\'s layout: the line shows, each second\'s halves, the counts and the Credits words', () => {
+  const tracks = [{ kind: 'video' }, { kind: 'audio' }];
+  const app = { name: 'muxl-pieces-lab.fly.dev', kind: 'other' }, pds = { name: "pyxorium.com's PDS", kind: 'pds' };
+  const by = Array.from({ length: 76 }, (_, g) => (g >= 20 && g <= 29 ? [pds, pds] : g === 40 ? [pds, app] : g === 50 ? [app, pds] : [app, app]));
+  assert.equal(sourcesMixed(by), true);
+  assert.deepEqual(sourceHalves(by[19], tracks), ['other', 'other']);
+  assert.deepEqual(sourceHalves(by[20], tracks), ['pds', 'pds']);
+  assert.deepEqual(sourceHalves(by[40], tracks), ['pds', 'other'], '40s (as the log names it): its picture from the PDS (left), its sound from the app');
+  assert.deepEqual(sourceHalves(by[50], tracks), ['other', 'pds'], '50s: its sound from the PDS (right)');
+  assert.deepEqual(sourceHalves([undefined, app], tracks), ['', 'other'], 'Listen only: the sound half alone');
+  assert.deepEqual(sourceHalves([app, pds], [{ kind: 'audio' }, { kind: 'video' }]), ['pds', 'other'], 'by kind, not by order');
+  assert.deepEqual(sourceCounts(by), [{ ...app, count: 130 }, { ...pds, count: 22 }]);
+  const w = sourcesWords(by, true, 'Raku');
+  assert.equal(w.head, 'where each second\u2019s pieces came from');
+  assert.deepEqual(w.rows, [{ kind: 'other', text: 'muxl-pieces-lab.fly.dev, 130 pieces' }, { kind: 'pds', text: "pyxorium.com's PDS, 22 pieces" }]);
+  assert.equal(w.line, 'The line above each second shows it: picture on the left, sound on the right. Raku checked every piece against its address as it arrived, whichever place sent it.');
+  assert.equal(sourcesWords(by, false, 'Raku').head, 'where each second\u2019s pieces came from, so far');
+  assert.match(sourcesWords(by, true).line, /\. The page showing this video checked every piece/);
+  assert.equal(sourcesWords([[app], [pds]], true).rows[0].text, 'muxl-pieces-lab.fly.dev, 1 piece');
+});
+
+test('one source, or none named: no line', () => {
+  const pds = { name: "pyxorium.com's PDS", kind: 'pds' };
+  assert.equal(sourcesMixed(Array.from({ length: 76 }, () => [pds, pds])), false, 'every piece from the PDS');
+  assert.equal(sourcesMixed(Array.from({ length: 76 }, () => [])), false, 'a host that names no source (renderer-host 0.2.0, the blog)');
+  assert.equal(sourcesMixed([[pds], [{ name: 'meadow.us-east.host.bsky.network', kind: 'pds' }]]), true, 'two differently named places count as two');
+  const css = readFileSync(join(ROOT, 'video', 'tile', 'video.css'), 'utf8');
+  for (const sel of ['.srcs', '.src i.pds', '.src i.other', '.sheet .sources']) assert.ok(css.includes(sel), sel);
+  assert.match(css, /\.srcs \{[^}]*top: 5px; height: 3px/, 'above the cells (9 px), clear of the signature line (19 px)');
 });

@@ -275,6 +275,21 @@ claude/video-tile-lessons.md). The first video: Waxahatchee, "Fruits of My Labor
   couldn't fetch the video from its account's server."; "… won't fetch this video's files…"; "…larger than … fetches").
   Without a name: "the page showing this video". The stand-in host's "Host name" buttons send none, "Raku" or
   "thunderbird.cafe". The opened-alone page says Clips asks "the page showing it (Raku, for example, or a blog post)".
+- **Sources (Round B of mixed sources, Dec 2026; claude/muxl-mixed-sources-notes.md, MX13 to MX16; mockup
+  `claude/clips-sources-mockup.html`):** a host on renderer-host 0.4.0 names each piece's source with its bytes,
+  `{ gotPiece, from, bytes, source: { name, kind } }`, kind `pds` (the record's own account server, e.g.
+  "pyxorium.com's PDS") or `other` (another server holding copies, e.g. "muxl-pieces-lab.fly.dev"). Once a video's
+  pieces have come from more than one place, a thin line sits above the seconds (3 px, 5 px from the top of the bar;
+  the signature line stays below): each second split, its picture's source on the left half and its sound's on the
+  right; grey (`rgba(241, 236, 227, 0.45)`) for the PDS, violet (`#b083f0`) for another source; a second not yet in has
+  no mark. Credits gets a "Sources" box under the signature box: "Sources: where each second's pieces came from" (",
+  so far" until every piece the mode plays is in), a row per source with its name and count ("muxl-pieces-lab.fly.dev,
+  130 pieces"; the other sources first), then "The line above each second shows it: picture on the left, sound on the
+  right. Raku checked every piece against its address as it arrived, whichever place sent it." (the host's name, or
+  "the page showing this video"). One source, or a host that names none (renderer-host 0.3.0 and before, the blog):
+  neither, as before. Counts are per piece (the latest copy of each); only one-second pieces count. The stand-in host's
+  "Sources" buttons send none, all from the PDS, or Round A's layout (seconds 20 to 29 from the PDS, 40's picture,
+  50's sound). `readSource`, `sourceCounts`, `sourcesMixed`, `sourceHalves`, `sourcesWords` in `view.js`.
 - **Opened alone** (no host, or a host that sends no record): what Clips is (the owner's words, Nov 29: two paragraphs
   on what it does and the two pieces per second, each checked against its own CID), its banner standing still, and **Try one**:
   the two videos (*Fruits of My Labor*, Waxahatchee at Red Rocks; *One More Short Song*, the Otis Taylor Band at Dazzle),

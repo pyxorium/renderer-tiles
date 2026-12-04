@@ -130,3 +130,22 @@ body { font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
 .sheet .signed.some { background: rgba(255, 123, 114, 0.10); border-color: rgba(255, 123, 114, 0.45); }
 .sheet .signed b { font-weight: 600; }
 .sheet .signed p { margin: 4px 0 0; font-size: 12.5px; color: rgba(241, 236, 227, 0.72); }
+
+/* Sources (Round B of mixed sources, claude/muxl-mixed-sources-notes.md, MX13 to MX16; mockup claude/clips-sources-mockup.html,
+   owner Dec 4): a thin line above each second, shown only once a video's pieces have come from more than one place;
+   each second split, picture on the left half and sound on the right; grey for the record's own PDS, violet for another
+   source (away from the cells' green, amber and red and the signature line's blue and pink-red). Credits' Sources box
+   names each source and how many pieces it sent. */
+.srcs { position: absolute; left: 0; right: 0; top: 5px; height: 3px; display: flex; gap: 1px; pointer-events: none; }
+.src { flex: 1; display: flex; }
+.src i { flex: 1; }
+.src i.pds { background: rgba(241, 236, 227, 0.45); }
+.src i.other { background: #b083f0; }
+.sheet .sources { margin: 2px 0 12px; padding: 10px 12px; border-radius: 8px; background: rgba(176, 131, 240, 0.08); border: 1px solid rgba(176, 131, 240, 0.35); font-size: 14px; }
+.sheet .sources b { font-weight: 600; }
+.sheet .sources ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.sheet .sources li { display: flex; align-items: center; gap: 8px; margin: 2px 0; overflow-wrap: anywhere; }
+.sheet .sources .sw { flex: none; width: 18px; height: 4px; border-radius: 1px; }
+.sheet .sources .sw.pds { background: rgba(241, 236, 227, 0.45); }
+.sheet .sources .sw.other { background: #b083f0; }
+.sheet .sources p { margin: 6px 0 0; font-size: 12.5px; color: rgba(241, 236, 227, 0.72); }

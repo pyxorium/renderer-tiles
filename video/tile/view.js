@@ -274,7 +274,57 @@ export function readPieceAnswer(payload, from) {
   const b = payload.bytes;
   const ok = b && (b instanceof ArrayBuffer || (typeof b === 'object' && typeof b.byteLength === 'number'));
   if (!ok || b.byteLength > PIECE_MAX_BYTES * 10) return { cid, kind: 'error', error: 'not-found' };
-  return { cid, kind: 'bytes', bytes: b };
+  return { cid, kind: 'bytes', bytes: b, source: readSource(payload.source) };
+}
+
+// ---- where pieces came from (Round B of mixed sources, claude/muxl-mixed-sources-notes.md, MX13 to MX16) ----
+// A host on renderer-host 0.4.0 names each piece's source: { name, kind } with kind 'pds' (the record's own account
+// server) or 'other' (another server holding copies, e.g. muxl-pieces-lab.fly.dev). Clips draws a thin line above each
+// second, picture left and sound right, grey for the PDS and violet for another source, only once a video's pieces have
+// come from more than one place; and a "Sources" box in Credits with each source's name and how many pieces it sent.
+// A host that names no source (renderer-host 0.2.0, the blog) gets neither, as before.
+export const SOURCE_KINDS = Object.freeze(['pds', 'other']);
+
+/** A piece answer's source: { name, kind } (plain text, at most 120 characters), or null when absent or unusable. */
+export function readSource(src) {
+  if (!src || typeof src !== 'object' || !SOURCE_KINDS.includes(src.kind) || typeof src.name !== 'string') return null;
+  const name = src.name.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  return name && name.length <= 120 ? { name, kind: src.kind } : null;
+}
+const sourceKey = (s) => `${s.kind} ${s.name}`;
+
+/** The sources seen in a video's one-second pieces (per second, per track index: a source or nothing):
+ *  [{ name, kind, count }…], the other sources first, then by count. */
+export function sourceCounts(bySecond) {
+  const m = new Map();
+  for (const sec of bySecond) for (const s of sec || []) if (s) {
+    const k = sourceKey(s);
+    const had = m.get(k) || { name: s.name, kind: s.kind, count: 0 };
+    had.count += 1;
+    m.set(k, had);
+  }
+  return [...m.values()].sort((a, b) => (a.kind === b.kind ? b.count - a.count : a.kind === 'other' ? -1 : 1));
+}
+
+/** Whether the line shows: pieces have come from more than one place (MX13). */
+export const sourcesMixed = (bySecond) => sourceCounts(bySecond).length > 1;
+
+/** A second's two halves (MX15): [left, right] = [picture's kind, sound's kind] ('pds', 'other' or ''). `tracks`: the
+ *  record's tracks ({ kind: 'video' | 'audio' }); a track neither picture nor sound marks no half. */
+export function sourceHalves(sec, tracks) {
+  const half = (want) => { const i = tracks.findIndex((t) => t.kind === want); return i >= 0 && sec && sec[i] ? sec[i].kind : ''; };
+  return [half('video'), half('audio')];
+}
+
+/** The words of Credits' Sources box (owner, Dec 4): a heading line, a row per source, and the line under them.
+ *  `done`: every piece the current mode plays has come in (else ", so far"); `host`: the host's name (RH13). */
+export function sourcesWords(bySecond, done, host = null) {
+  const who = host || HOST_FALLBACK;
+  return {
+    head: `where each second\u2019s pieces came from${done ? '' : ', so far'}`,
+    rows: sourceCounts(bySecond).map((s) => ({ kind: s.kind, text: `${s.name}, ${s.count} ${s.count === 1 ? 'piece' : 'pieces'}` })),
+    line: `The line above each second shows it: picture on the left, sound on the right. ${who.charAt(0).toUpperCase()}${who.slice(1)} checked every piece against its address as it arrived, whichever place sent it.`,
+  };
 }
 
 /** An answer to the poster's picture request: { ok, type, bytes } or { ok: false }, or null when it isn't ours. */
